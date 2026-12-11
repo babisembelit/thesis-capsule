@@ -1,122 +1,240 @@
 package com.thesis_capsule
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.thesis_capsule.ui.theme.ThesisCapsuleTheme
-import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
+import com.thesis_capsule.capsule.CapsuleScreen
+import com.thesis_capsule.capsule.CapsuleViewModel
+import com.thesis_capsule.capsule.HomeScreen
+import com.thesis_capsule.capsule.MakeScreen
+import com.thesis_capsule.token.SearchScreen
+import com.thesis_capsule.token.TokenScreen
+import com.thesis_capsule.token.TokenViewModel
+import com.thesis_capsule.ui.shortAddress
+import com.thesis_capsule.ui.theme.ThesisCapsuleTheme
+
+private sealed interface Screen {
+    val title: String
+
+    data object Home : Screen { override val title = "Thesis Capsule" }
+    data object Search : Screen { override val title = "Pick a token" }
+    data object Token : Screen { override val title = "Today's numbers" }
+    data object Make : Screen { override val title = "New capsule" }
+    data object Wallet : Screen { override val title = "Wallet and settings" }
+    data class Capsule(val id: String) : Screen { override val title = "Capsule" }
+}
+
+/** The screen on top, and how deep it is, so that going back slides the other way. */
+private data class Place(val screen: Screen, val depth: Int) {
+    val key get() = "$depth:$screen"
+}
+
+/** The open screens. Kept here so that they survive a switch between light and dark mode. */
+private class Navigation : ViewModel() {
+    val screens = mutableStateListOf<Screen>(Screen.Home)
+}
 
 class MainActivity : ComponentActivity() {
+    private val navigation by viewModels<Navigation> { viewModelFactory { initializer { Navigation() } } }
+
+    private val wallet get() = (application as ThesisCapsuleApp).wallet
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openFromWidget(intent)
+        setContent { ThesisCapsuleTheme { App() } }
+    }
 
-        setContent {
-            ThesisCapsuleTheme {
-                val viewModel: MainViewModel = viewModel()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFromWidget(intent)
+    }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WalletScreen(
-                        state = state,
-                        onConnect = { viewModel.connect(this) },
-                        onSignMessage = { viewModel.signMessage(this, "Hello from Thesis Capsule!") },
-                        onDisconnect = { viewModel.disconnect() },
-                        modifier = Modifier.padding(innerPadding),
-                    )
+    // Every wallet request leaves the app through here.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        wallet.direct(intent)
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    private fun openFromWidget(intent: Intent) {
+        val screen = Screen.Capsule(intent.getStringExtra(CAPSULE_ID) ?: return)
+        if (navigation.screens.last() != screen) navigation.screens += screen
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun App() {
+        val capsuleModel: CapsuleViewModel = viewModel()
+        val tokenModel: TokenViewModel = viewModel()
+        val address by capsuleModel.address.collectAsStateWithLifecycle()
+        val draft by capsuleModel.draft.collectAsStateWithLifecycle()
+        val screens = navigation.screens
+        val keptState = rememberSaveableStateHolder()
+        val place = Place(screens.last(), screens.size)
+
+        // A second tap during the page transition must not open the same screen twice.
+        fun go(screen: Screen) { if (screens.last() != screen) screens += screen }
+        fun back() {
+            if (screens.size == 1) return
+            keptState.removeState(place.key) // Forget the scroll position of the screen that is left.
+            screens.removeAt(screens.lastIndex)
+        }
+        BackHandler(enabled = screens.size > 1) { back() }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = { Text(place.screen.title) },
+                    navigationIcon = {
+                        if (place.depth > 1) {
+                            IconButton(onClick = ::back) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+                        }
+                    },
+                    actions = {
+                        if (place.screen != Screen.Wallet) {
+                            TextButton(onClick = { go(Screen.Wallet) }) {
+                                Text(address?.let(::shortAddress) ?: "Wallet")
+                            }
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            val modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+            val isPlaying by capsuleModel.isPlaying.collectAsStateWithLifecycle()
+            val sample by capsuleModel.sample.collectAsStateWithLifecycle()
+            val capsules by capsuleModel.capsules.collectAsStateWithLifecycle()
+
+            AnimatedContent(
+                targetState = place,
+                transitionSpec = {
+                    val direction = if (targetState.depth >= initialState.depth) 1 else -1
+                    (slideInHorizontally { it / 4 * direction } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -it / 4 * direction } + fadeOut())
+                },
+                label = "screens",
+            ) { shown ->
+                keptState.SaveableStateProvider(shown.key) {
+                    when (val screen = shown.screen) {
+                        Screen.Home -> HomeScreen(
+                            capsules,
+                            sample = sample,
+                            draftSymbol = draft?.numbers?.symbol,
+                            onNew = { go(Screen.Search) },
+                            onContinue = { go(Screen.Make) },
+                            onOpen = { go(Screen.Capsule(it)) },
+                            modifier = modifier,
+                        )
+                        Screen.Search -> {
+                            val search by tokenModel.search.collectAsStateWithLifecycle()
+                            SearchScreen(search, tokenModel::setQuery, onSelect = { tokenModel.select(it); go(Screen.Token) }, modifier)
+                        }
+                        Screen.Token -> {
+                            val token by tokenModel.selected.collectAsStateWithLifecycle()
+                            token?.let { state ->
+                                TokenScreen(
+                                    state,
+                                    onRetry = { tokenModel.select(state.token) },
+                                    onMake = { capsuleModel.startDraft(it); go(Screen.Make) },
+                                    modifier = modifier,
+                                )
+                            }
+                        }
+                        Screen.Make -> {
+                            draft?.let {
+                                MakeScreen(
+                                    it,
+                                    isPlaying,
+                                    capsuleModel,
+                                    onSeal = {
+                                        capsuleModel.seal(this@MainActivity) { id ->
+                                            screens.clear()
+                                            screens += Screen.Home
+                                            screens += Screen.Capsule(id)
+                                        }
+                                    },
+                                    modifier = modifier,
+                                )
+                            }
+                        }
+                        is Screen.Capsule -> {
+                            val findings by capsuleModel.findings.collectAsStateWithLifecycle()
+                            (capsules.orEmpty() + sample).find { it.id == screen.id }?.let { CapsuleScreen(it, findings, isPlaying, capsuleModel, modifier) }
+                        }
+                        Screen.Wallet -> {
+                            val error by capsuleModel.walletError.collectAsStateWithLifecycle()
+                            val mayUseAi by capsuleModel.mayUseAi.collectAsStateWithLifecycle()
+                            SettingsScreen(
+                                address,
+                                error,
+                                otherWallets = wallet::others,
+                                onConnect = { capsuleModel.connect(this@MainActivity, it) },
+                                onDisconnect = { capsuleModel.disconnect() },
+                                mayUseAi = mayUseAi,
+                                onMayUseAi = capsuleModel::setMayUseAi,
+                                widget = (application as ThesisCapsuleApp).widget,
+                                modifier = modifier,
+                            )
+                        }
+                    }
                 }
-                SeekerConnectDialogs(viewModel.dialogs)
             }
         }
+        SeekerConnectDialogs(capsuleModel.dialogs)
     }
-}
 
-@Composable
-fun WalletScreen(
-    state: WalletUiState,
-    onConnect: () -> Unit,
-    onSignMessage: () -> Unit,
-    onDisconnect: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Thesis Capsule + Seeker Connect",
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (state.address == null) {
-            SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
-        } else {
-            Text(
-                text = "Connected: ${state.address.take(4)}…${state.address.takeLast(4)}",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = onSignMessage, enabled = !state.isLoading) {
-                Text("Sign message")
-            }
-            OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) {
-                Text("Disconnect")
-            }
-        }
-        state.message?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
-        }
+    // A recording or playback must not go on while the app is out of sight.
+    override fun onStop() {
+        super.onStop()
+        val model = ViewModelProvider(this)[CapsuleViewModel::class.java]
+        model.stopRecording()
+        model.stopPlaying()
     }
-}
 
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenDisconnectedPreview() {
-    ThesisCapsuleTheme {
-        WalletScreen(
-            state = WalletUiState(),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
-    }
-}
+    companion object {
+        private const val CAPSULE_ID = "capsule"
 
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenConnectedPreview() {
-    ThesisCapsuleTheme {
-        WalletScreen(
-            state = WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
+        /** Opens the app, at capsule [id] if there is one. */
+        fun intent(context: Context, id: String?): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(CAPSULE_ID, id)
     }
 }

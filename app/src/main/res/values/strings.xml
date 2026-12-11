@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Thesis Capsule</string>
+    <string name="widget_description">The capsule that opens next, and the price change since you sealed it</string>
 </resources>

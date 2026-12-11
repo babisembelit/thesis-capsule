@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -18,7 +19,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The local test server, reached over USB with `adb reverse tcp:8787 tcp:8787`.
+            buildConfigField("String", "SERVER_URL", "\"http://localhost:8787\"")
+        }
         release {
+            buildConfigField("String", "SERVER_URL", "\"\"") // Set when the server is deployed.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -33,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -44,10 +51,16 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.multimult)
+    implementation(libs.okhttp)
     implementation(libs.seeker.connect)
     implementation(libs.seeker.connect.compose)
     testImplementation(libs.junit)

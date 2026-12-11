@@ -1,0 +1,147 @@
+package com.thesis_capsule
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.rememberAsyncImagePainter
+import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import com.thesis_capsule.wallet.WalletApp
+import com.thesis_capsule.widget.CapsuleWidgetReceiver
+import com.thesis_capsule.widget.WidgetState
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(
+    address: String?,
+    error: String?,
+    otherWallets: () -> List<WalletApp>,
+    onConnect: (WalletApp?) -> Unit,
+    onDisconnect: () -> Unit,
+    mayUseAi: Boolean,
+    onMayUseAi: (Boolean) -> Unit,
+    widget: WidgetState,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val showClaim by widget.showClaim.collectAsStateWithLifecycle()
+
+    var choices by remember { mutableStateOf<List<WalletApp>?>(null) }
+    choices?.let { wallets ->
+        WalletDialog(wallets, onChoose = { choices = null; onConnect(it) }, onDismiss = { choices = null })
+    }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Wallet", style = MaterialTheme.typography.titleLarge)
+        Text("It signs your seals on Solana devnet. Our server pays the fee, so it can be empty.")
+        Text("Your capsules are saved on this phone. Disconnecting doesn't hide or delete them.")
+        if (address == null) {
+            SeekerConnectButton(onClick = { onConnect(null) })
+            // The same size and shape as the button above, which the library draws.
+            OutlinedButton(
+                onClick = { choices = otherWallets() },
+                modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
+            ) { Text("Use another wallet", fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+        } else {
+            Text(address)
+            OutlinedButton(onClick = onDisconnect) { Text("Disconnect") }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        HorizontalDivider()
+        Text("Home-screen widget", style = MaterialTheme.typography.titleLarge)
+        Text("Shows the capsule that opens next. Its price updates about every 2 hours.")
+        OutlinedButton(
+            onClick = { scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(CapsuleWidgetReceiver::class.java) } },
+        ) { Text("Add to home screen") }
+        Setting("Show my claim", "Others can see your home screen. Turn this off to hide what you claimed.", showClaim, widget::setShowClaim)
+
+        HorizontalDivider()
+        Text("AI", style = MaterialTheme.typography.titleLarge)
+        Setting("Find claims with AI", "Sends a recording or note to our server only when you ask for claims. No copy is kept.", mayUseAi, onMayUseAi)
+    }
+}
+
+@Composable
+private fun WalletDialog(wallets: List<WalletApp>, onChoose: (WalletApp) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Use another wallet") },
+        text = {
+            if (wallets.isEmpty()) {
+                Text("No other Solana wallet was found on this phone.")
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    wallets.forEach { wallet ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onChoose(wallet) }.padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(rememberAsyncImagePainter(wallet.icon), contentDescription = null, modifier = Modifier.size(40.dp))
+                            Text(wallet.name, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Setting(title: String, details: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().toggleable(isOn, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = isOn, onCheckedChange = null)
+    }
+}
