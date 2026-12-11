@@ -7,8 +7,11 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -55,7 +58,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,6 +71,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.thesis_capsule.R
@@ -78,6 +86,7 @@ import com.thesis_capsule.ui.MainButton
 import com.thesis_capsule.ui.MarkIcon
 import com.thesis_capsule.ui.SoftButton
 import com.thesis_capsule.ui.Waveform
+import com.thesis_capsule.ui.WaxSeal
 import com.thesis_capsule.ui.formatChange
 import com.thesis_capsule.ui.formatDate
 import com.thesis_capsule.ui.formatTime
@@ -261,7 +270,8 @@ fun CapsuleScreen(capsule: Capsule, findings: Findings, isPlaying: Boolean, acti
             AnimatedContent(
                 targetState = capsule.isOpen,
                 transitionSpec = {
-                    (fadeIn(tween(350)) + slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it / 10 }) togetherWith fadeOut(tween(150))
+                    (fadeIn(tween(350)) + slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it / 10 }) togetherWith fadeOut(tween(150)) using
+                    SizeTransform(clip = false) // The open flap stands out above.
                 },
                 label = "opening",
             ) { isOpen ->
@@ -287,30 +297,68 @@ private fun SampleNotice(capsule: Capsule) {
     }
 }
 
-/** The time left, filling the width. It springs in right after sealing, and flies open when [opening] goes to 1. */
+/**
+ * A closed envelope with the time left in its wax seal. The seal is pressed on right after sealing. As
+ * [opening] goes to 1 it cracks in two, the halves fall, and the envelope opens.
+ */
 @Composable
-private fun Countdown(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Float) {
+private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Float) {
     val touch = LocalHapticFeedback.current
-    var hasArrived by rememberSaveable { mutableStateOf(!isNew) }
-    val arrival = remember { Animatable(if (hasArrived) 1f else 0f) }
+    var isPressed by rememberSaveable { mutableStateOf(!isNew) }
+    val press = remember { Animatable(if (isPressed) 1f else 0f) }
+    val squash = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (hasArrived) return@LaunchedEffect
-        delay(300) // Until the page has arrived.
-        hasArrived = true
+        if (isPressed) return@LaunchedEffect
+        delay(350) // Until the page has arrived.
+        press.animateTo(1f, tween(280, easing = FastOutLinearInEasing))
         touch.performHapticFeedback(HapticFeedbackType.LongPress)
-        arrival.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
+        isPressed = true
+        squash.snapTo(1f)
+        squash.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow))
     }
+    fun part(from: Float, to: Float) = ((opening() - from) / (to - from)).coerceIn(0f, 1f)
+
+    val paper = MaterialTheme.colorScheme.primaryContainer
+    val flap = lerp(paper, MaterialTheme.colorScheme.surfaceBright, 0.5f)
+    val inside = lerp(paper, MaterialTheme.colorScheme.primary, 0.2f)
     val (value, unit) = timeLeftParts(now, opensAt)
-    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-        BigNumber(
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .zIndex(1f) // The halves fall in front of the button below.
+            .fillMaxWidth()
+            .padding(vertical = 24.dp)
+            .height(224.dp)
+            .drawBehind {
+                val corner = 32.dp.toPx()
+                drawRoundRect(paper, cornerRadius = CornerRadius(corner))
+                val lift = FastOutSlowInEasing.transform(part(0.45f, 0.85f))
+                val tip = size.height * 0.52f * (1 - 1.19f * lift)
+                val side = corner * 0.3f
+                val round = 20.dp.toPx()
+                val path = Path().apply {
+                    moveTo(corner, 0f)
+                    lineTo(size.width - corner, 0f)
+                    quadraticTo(size.width - corner * 0.55f, 0f, size.width - side, side * (1 - 2 * lift).coerceAtLeast(0f))
+                    lineTo(center.x + round, tip * (1 - 2 * round / size.width))
+                    quadraticTo(center.x, tip, center.x - round, tip * (1 - 2 * round / size.width))
+                    lineTo(side, side * (1 - 2 * lift).coerceAtLeast(0f))
+                    quadraticTo(corner * 0.55f, 0f, corner, 0f)
+                    close()
+                }
+                drawPath(path, if (tip < 0) inside else flap)
+            },
+    ) {
+        WaxSeal(
             value,
             unit,
-            size = 248.dp,
-            turn = { 120 * (arrival.value - 1) + 160 * opening() },
+            size = 156.dp,
+            crack = { FastOutSlowInEasing.transform(part(0f, 0.22f)) },
+            fall = { FastOutLinearInEasing.transform(part(0.35f, 0.9f)) },
             modifier = Modifier.graphicsLayer {
-                scaleX = (0.4f + 0.6f * arrival.value) * (1 + 0.5f * opening())
+                alpha = (press.value * 2).coerceAtMost(1f)
+                scaleX = (1.8f - 0.8f * press.value) * (1 - 0.07f * squash.value)
                 scaleY = scaleX
-                alpha = (arrival.value * 3).coerceIn(0f, 1f) * (1 - opening())
             },
         )
     }
@@ -322,18 +370,20 @@ private fun SealedCapsule(capsule: Capsule, now: Long, actions: CapsuleViewModel
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
     val opening = remember(capsule.id) { Animatable(0f) }
+    var isOpening by remember(capsule.id) { mutableStateOf(false) }
     fun open() {
-        if (opening.value > 0f || opening.isRunning) return
+        if (isOpening) return
+        isOpening = true
         scope.launch {
             touch.performHapticFeedback(HapticFeedbackType.LongPress)
-            launch { opening.animateTo(1f, tween(380, easing = FastOutLinearInEasing)) }
-            delay(220) // The note arrives while the countdown still fades.
-            actions.open(capsule.id)
+            opening.animateTo(0.85f, tween(765, easing = LinearEasing))
+            actions.open(capsule.id) // The note arrives while the last bits still fall.
+            opening.animateTo(1f, tween(135, easing = LinearEasing))
         }
     }
 
     val isReady = now >= capsule.content.opensAt
-    Countdown(capsule.content.opensAt, now, isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS, opening = { opening.value })
+    Envelope(capsule.content.opensAt, now, isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS, opening = { opening.value })
     if (isReady) MainButton("Open capsule", onClick = ::open, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
     Text(
         if (capsule.content.audioSha256 != null) "Your recording and the numbers stay closed until it opens." else "The note and the numbers stay closed until it opens.",
@@ -366,7 +416,7 @@ private fun SealedCapsule(capsule: Capsule, now: Long, actions: CapsuleViewModel
     }
 }
 
-/** A capsule this new came straight from the wallet, so its countdown springs in. */
+/** A capsule this new came straight from the wallet, so its seal is shown being pressed on. */
 private const val JUST_SEALED_MS = 3 * 60_000L
 
 /** Says if a reminder will come, and offers to allow it. */

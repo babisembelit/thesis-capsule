@@ -208,12 +208,12 @@ fun Modifier.waves(color: Color, count: Int = 9, depth: () -> Float = { 0.05f },
 
 /** A big number in a wavy shape, such as "29 days". The same is always written out in text beside it. */
 @Composable
-fun BigNumber(value: String, unit: String, size: Dp, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, turn: () -> Float = { 0f }) {
+fun BigNumber(value: String, unit: String, size: Dp, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     val density = LocalDensity.current
     // Sized to the shape, not to the font setting: it must fit inside.
     fun text(part: Float) = with(density) { (size * part).toSp() }
     Box(
-        modifier.size(size).waves(color, turn = turn).clearAndSetSemantics {},
+        modifier.size(size).waves(color).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

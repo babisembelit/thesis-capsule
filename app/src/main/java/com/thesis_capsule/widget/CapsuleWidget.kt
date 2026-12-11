@@ -6,8 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -15,9 +17,11 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -29,6 +33,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
@@ -44,7 +49,6 @@ import com.thesis_capsule.R
 import com.thesis_capsule.ThesisCapsuleApp
 import com.thesis_capsule.capsule.Capsule
 import com.thesis_capsule.ui.formatChange
-import com.thesis_capsule.ui.formatPrice
 import com.thesis_capsule.ui.formatTime
 import java.time.Instant
 import java.time.ZoneId
@@ -66,6 +70,8 @@ class CapsuleWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** Shows the capsule that opens next. A tap opens it in the app. */
 class CapsuleWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as ThesisCapsuleApp
         app.store.load()
@@ -82,66 +88,81 @@ class CapsuleWidget : GlanceAppWidget() {
 @Composable
 private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) {
     val context = LocalContext.current
-    Row(
+    // Home screens give the same two cells different heights. The text needs its room, so the shape takes the rest.
+    val waves = (LocalSize.current.height - 28.dp - 84.dp * textScale(context)).coerceIn(44.dp, 76.dp)
+    Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(28.dp)
             .clickable(actionStartActivity(MainActivity.intent(context, capsule?.id)))
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         if (capsule == null) {
-            Waves { Image(ImageProvider(R.drawable.ic_mic), null, GlanceModifier.size(40.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)) }
-            Spacer(GlanceModifier.width(16.dp))
-            Column {
-                Line("No sealed capsule", size = 18, bold = true)
-                Line("Tap to say why you're buying a token", muted = true, lines = 2)
+            Waves(waves, null) {
+                Image(ImageProvider(R.drawable.ic_mic), null, GlanceModifier.size(waves * 0.45f), colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary))
             }
-            return@Row
+            Spacer(GlanceModifier.defaultWeight())
+            Line("No sealed capsule", size = 16, bold = true)
+            Line("Tap to say why you're buying a token", size = 12, muted = true, lines = 2)
+            return@Column
         }
         val numbers = capsule.content.numbers
-        Waves {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val (value, unit) = widgetNumber(System.currentTimeMillis(), capsule.content.opensAt)
-                Text(value, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, if (value.length > 3) 18.sp else 32.sp, FontWeight.Bold))
-                if (unit.isNotEmpty()) Text(unit, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, 13.sp, FontWeight.Medium))
+        val now = System.currentTimeMillis()
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Waves(waves, opensText(now, capsule.content.opensAt)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val (value, unit) = widgetNumber(now, capsule.content.opensAt)
+                    // In proportion to the shape, so that it fits inside.
+                    Text(value, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, fixedSize(context, waves * if (value.length > 3) 0.21f else 0.34f), FontWeight.Bold))
+                    if (unit.isNotEmpty()) Text(unit, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, fixedSize(context, waves * 0.16f), FontWeight.Medium))
+                }
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            tokenImage(numbers.image)?.let {
+                Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(32.dp).cornerRadius(16.dp))
             }
         }
-        Spacer(GlanceModifier.width(16.dp))
-        Column(GlanceModifier.defaultWeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                tokenImage(numbers.image)?.let {
-                    Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(24.dp).cornerRadius(12.dp))
-                    Spacer(GlanceModifier.width(8.dp))
-                }
-                Line(numbers.name, size = 18, bold = true)
-            }
-            Line(claimText(capsule, showClaim))
-            val latest = price?.takeIf { it.tokenId == numbers.id }
+        Spacer(GlanceModifier.defaultWeight())
+        val latest = price?.takeIf { it.tokenId == numbers.id }
+        Row(GlanceModifier.fillMaxWidth()) {
+            Line(numbers.name, size = 16, bold = true, modifier = GlanceModifier.defaultWeight())
             if (latest != null) {
-                Line("${formatPrice(latest.price)}, ${formatChange(numbers.price, latest.price)} since sealed")
+                Spacer(GlanceModifier.width(6.dp))
+                Line(formatChange(numbers.price, latest.price), size = 16, bold = true)
             }
-            Line(opensText(System.currentTimeMillis(), capsule.content.opensAt), size = 12, muted = true)
-            Line(if (latest == null) "Waiting for CoinGecko's price" else "Data by CoinGecko, ${formatTime(latest.time)}", size = 11, muted = true)
+        }
+        Line(claimText(capsule, showClaim), size = 13)
+        if (latest == null) {
+            Line("Waiting for CoinGecko's price", size = 11, muted = true)
+        } else {
+            Line("Data by CoinGecko", size = 11, muted = true)
+            Line(formatTime(latest.time), size = 11, muted = true)
         }
     }
 }
 
 @Composable
-private fun Waves(content: @Composable () -> Unit) = Box(GlanceModifier.size(88.dp), contentAlignment = Alignment.Center) {
-    Image(ImageProvider(R.drawable.ic_waves), null, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
+private fun Waves(size: Dp, description: String?, content: @Composable () -> Unit) = Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
+    Image(ImageProvider(R.drawable.ic_waves), description, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
     content()
 }
 
+/** How much the phone's text size may grow the text. Two cells have no room for more. */
+private fun textScale(context: Context) = context.resources.configuration.fontScale.coerceAtMost(1.15f)
+
+/** A text size that stays [size] whatever the phone's text size is. */
+private fun fixedSize(context: Context, size: Dp): TextUnit = with(Density(context)) { size.toSp() }
+
 @Composable
-private fun Line(text: String, size: Int = 14, bold: Boolean = false, muted: Boolean = false, lines: Int = 1) = Text(
+private fun Line(text: String, size: Int = 14, bold: Boolean = false, muted: Boolean = false, lines: Int = 1, modifier: GlanceModifier = GlanceModifier) = Text(
     text,
+    modifier,
     maxLines = lines,
     style = TextStyle(
         color = if (muted) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-        fontSize = size.sp,
+        fontSize = LocalContext.current.let { fixedSize(it, size.dp * textScale(it)) },
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
     ),
 )
