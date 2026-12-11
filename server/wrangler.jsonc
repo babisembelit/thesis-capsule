@@ -12,9 +12,12 @@
   // Speech to text and suggested claims. Always runs on Cloudflare, also in local development.
   "ai": { "binding": "AI", "remote": true },
   "durable_objects": { "bindings": [{ "name": "GATEWAY", "class_name": "Gateway" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }]
-  // Secrets, never in this file: RPC_URL (devnet), FEE_PAYER_KEY, COINGECKO_API_KEY and
-  // COINGECKO_PLAN ("demo" or "paid").
-  // Local: run ./setup-local.sh. Deployed: `wrangler secret put <NAME>`.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }],
+  // Only the names. The values are in .dev.vars, which git ignores: run ./setup-local.sh.
   // RPC_URL is a secret because it usually holds an API key. The public devnet URL blocks Workers.
+  "secrets": { "required": ["RPC_URL", "FEE_PAYER_KEY", "COINGECKO_API_KEY", "COINGECKO_PLAN"] },
+  "workers_dev": true,
+  "preview_urls": false,
+  // Keeps our own error lines, but no request records: those hold network addresses.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

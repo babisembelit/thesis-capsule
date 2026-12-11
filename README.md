@@ -85,6 +85,8 @@ The fee payer needs a little devnet SOL. Get some for free at [faucet.solana.com
 
 Finding claims with AI runs on Cloudflare even during local development, so Wrangler may ask you to log in.
 
+To use a devnet URL from another provider later, run `./setup-local.sh --rpc`.
+
 ### 2. Run the app
 
 Connect an Android phone with USB debugging on and a Solana wallet installed. Other wallets may need devnet turned on in their settings.
@@ -93,6 +95,17 @@ Connect an Android phone with USB debugging on and a Solana wallet installed. Ot
 adb reverse tcp:8787 tcp:8787   # lets the phone reach the server on your computer
 ./gradlew installDebug
 ```
+
+### 3. Put the server online (optional)
+
+This uploads the server together with the settings from `.dev.vars`, which Cloudflare stores as secrets:
+
+```bash
+cd server
+npx wrangler deploy --secrets-file .dev.vars
+```
+
+Wrangler prints the server's address. Use it as the release `SERVER_URL` in [`app/build.gradle.kts`](app/build.gradle.kts).
 
 ### Tests
 

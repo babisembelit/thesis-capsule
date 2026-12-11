@@ -2,6 +2,7 @@
 # Writes server/.dev.vars, which git ignores, with the devnet RPC URL and the fee-payer key.
 #   ./setup-local.sh         creates a new fee-payer key (once) and uses it
 #   ./setup-local.sh --own   asks for a fee-payer key you already have
+#   ./setup-local.sh --rpc   replaces the devnet RPC URL only
 #   ./setup-local.sh --coingecko   asks for the CoinGecko key only, and finds out which plan it is on
 # It prints the fee payer's public address only, never a secret.
 set -euo pipefail
@@ -15,6 +16,27 @@ save() {
   printf "%s\n%s='%s'\n" "$others" "$1" "$2" | sed '/^$/d' > .dev.vars.new
   mv .dev.vars.new .dev.vars
 }
+
+# Stops unless the URL answers as Solana devnet: the genesis hash proves which network it is.
+# The URL goes to curl over stdin, not as an argument.
+check_devnet() {
+  local genesis
+  genesis=$(printf 'url = "%s"\n' "$1" | curl -s -m 15 -K - -H 'content-type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getGenesisHash"}' || true)
+  if [[ "$genesis" != *EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG* ]]; then
+    echo "Stopped: that URL did not answer as Solana devnet. Nothing was changed."
+    exit 1
+  fi
+}
+
+if [ "${1:-}" = "--rpc" ]; then
+  read -rsp "Paste the new devnet RPC URL (hidden as you type): " rpc
+  echo
+  check_devnet "$rpc"
+  save RPC_URL "$rpc"
+  echo "Ready. The new RPC URL answers as Solana devnet."
+  exit 0
+fi
 
 if [ "${1:-}" = "--coingecko" ]; then
   read -rsp "Paste your CoinGecko API key (hidden as you type): " key
@@ -83,14 +105,7 @@ elif [ -z "$rpc" ]; then
   rpc=$(solana config get json_rpc_url | sed -n 's/^RPC URL: *\([^ ]*\).*/\1/p')
 fi
 
-# The genesis hash proves which network this is. The URL goes to curl over stdin, not as an argument.
-genesis=$(printf 'url = "%s"\n' "$rpc" | curl -s -m 15 -K - -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"getGenesisHash"}' || true)
-if [[ "$genesis" != *EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG* ]]; then
-  echo "Stopped: that URL did not answer as Solana devnet. Nothing was changed."
-  exit 1
-fi
-
+check_devnet "$rpc"
 save RPC_URL "$rpc"
 save FEE_PAYER_KEY "${parsed#* }"
 echo "Ready. Fee payer address: ${parsed%% *}"
