@@ -38,13 +38,20 @@ if [ "$password" != "$again" ]; then
 fi
 
 mkdir -p "$dir"
+# Made under another name first, so that a second run at the same time can't touch a finished key.
+new="$dir/new-$$.jks"
+trap 'rm -f "$new"' EXIT
 # The password goes to keytool through the environment, not as an argument.
 # The name below is public: anyone can read it from the APK.
-if ! SIGNING_PASSWORD="$password" "$keytool" -genkeypair -keystore "$key" -storetype PKCS12 \
+if ! SIGNING_PASSWORD="$password" "$keytool" -genkeypair -keystore "$new" -storetype PKCS12 \
   -alias thesis-capsule -keyalg RSA -keysize 4096 -validity 10000 \
   -dname "CN=Thesis Capsule" -storepass:env SIGNING_PASSWORD >/dev/null 2>&1; then
-  rm -f "$key"
   echo "Stopped: the key could not be created."
+  exit 1
+fi
+# Unlike mv, ln never replaces a file.
+if ! ln "$new" "$key" 2>/dev/null; then
+  echo "Stopped: there is already a signing key in $dir. Nothing was changed."
   exit 1
 fi
 printf 'password=%s\n' "$password" > "$settings"
