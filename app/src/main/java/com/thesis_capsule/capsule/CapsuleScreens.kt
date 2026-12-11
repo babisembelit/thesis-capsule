@@ -13,13 +13,16 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -299,10 +303,11 @@ private fun SampleNotice(capsule: Capsule) {
 
 /**
  * A closed envelope with the time left in its wax seal. The seal is pressed on right after sealing. As
- * [opening] goes to 1 it cracks in two, the halves fall, and the envelope opens.
+ * [opening] goes to 1 it cracks in two, the halves fall, and the envelope opens. A tap anywhere on it
+ * does what the button below does.
  */
 @Composable
-private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Float) {
+private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, onClick: () -> Unit, opening: () -> Float) {
     val touch = LocalHapticFeedback.current
     var isPressed by rememberSaveable { mutableStateOf(!isNew) }
     val press = remember { Animatable(if (isPressed) 1f else 0f) }
@@ -316,6 +321,9 @@ private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Fl
         squash.snapTo(1f)
         squash.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow))
     }
+    val taps = remember { MutableInteractionSource() }
+    val isHeld by taps.collectIsPressedAsState()
+    val hold by animateFloatAsState(if (isHeld) 1f else 0f, spring(stiffness = Spring.StiffnessMedium), label = "hold")
     fun part(from: Float, to: Float) = ((opening() - from) / (to - from)).coerceIn(0f, 1f)
 
     val paper = MaterialTheme.colorScheme.primaryContainer
@@ -329,6 +337,9 @@ private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Fl
             .fillMaxWidth()
             .padding(vertical = 24.dp)
             .height(224.dp)
+            // The seal gives way under the finger instead of a ripple. Screen readers use the button.
+            .clickable(taps, indication = null, onClick = onClick)
+            .clearAndSetSemantics {}
             .drawBehind {
                 val corner = 32.dp.toPx()
                 drawRoundRect(paper, cornerRadius = CornerRadius(corner))
@@ -357,7 +368,7 @@ private fun Envelope(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Fl
             fall = { FastOutLinearInEasing.transform(part(0.35f, 0.9f)) },
             modifier = Modifier.graphicsLayer {
                 alpha = (press.value * 2).coerceAtMost(1f)
-                scaleX = (1.8f - 0.8f * press.value) * (1 - 0.07f * squash.value)
+                scaleX = (1.8f - 0.8f * press.value) * (1 - 0.07f * squash.value) * (1 - 0.08f * hold)
                 scaleY = scaleX
             },
         )
@@ -383,7 +394,13 @@ private fun SealedCapsule(capsule: Capsule, now: Long, actions: CapsuleViewModel
     }
 
     val isReady = now >= capsule.content.opensAt
-    Envelope(capsule.content.opensAt, now, isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS, opening = { opening.value })
+    Envelope(
+        capsule.content.opensAt,
+        now,
+        isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS,
+        onClick = { if (isReady) open() else confirming = true },
+        opening = { opening.value },
+    )
     if (isReady) MainButton("Open capsule", onClick = ::open, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
     Text(
         if (capsule.content.audioSha256 != null) "Your recording and the numbers stay closed until it opens." else "The note and the numbers stay closed until it opens.",
