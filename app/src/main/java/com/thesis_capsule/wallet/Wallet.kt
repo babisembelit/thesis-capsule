@@ -67,11 +67,10 @@ class Wallet(application: Application) {
         }
     }
 
-    // Replace with your app's own domain and host a Digital Asset Links file there so
-    // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
+    // What the wallet shows about this app. The icon's path is relative to the address.
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Thesis Capsule", "https://yourdapp.com", "favicon.ico"),
+            identity = DappIdentity("Thesis Capsule", "https://github.com/babisembelit/thesis-capsule/", "raw/main/docs/icon.png"),
             chain = "solana:devnet",
         ),
         chosenLink,
