@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import android.util.Log
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,6 +23,7 @@ import java.net.UnknownHostException
 import java.time.Duration
 import java.time.LocalDate
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 
 /** The message is written for the user. */
 class ServerException(message: String) : IOException(message)
@@ -97,7 +100,8 @@ data class SealProof(
 /** Our own server: CoinGecko data, and the devnet seal whose fee it pays. The app holds no keys. */
 class Server(
     baseUrl: String = BuildConfig.SERVER_URL,
-    private val http: OkHttpClient = OkHttpClient(),
+    // A short keep-alive: after the phone sleeps, an old connection may be dead without knowing it.
+    private val http: OkHttpClient = OkHttpClient.Builder().connectionPool(ConnectionPool(5, 1, TimeUnit.MINUTES)).build(),
 ) {
     @Serializable private data class SearchResponse(val tokens: List<TokenSummary>)
     @Serializable private data class SuggestRequest(
@@ -175,7 +179,16 @@ class Server(
         val response = try {
             connecting { http.newCall(request).execute() }
         } catch (e: IOException) {
-            throw ServerException("Can't reach the server. Check your connection.").initCause(e)
+            Log.w(TAG, "Request failed: ${e.javaClass.simpleName} ${e.message}")
+            if (body != null) throw ServerException("Can't reach the server. Check your connection.").initCause(e)
+            // Reading is safe to repeat. The connection used may have been dead, so start with fresh ones.
+            http.connectionPool.evictAll()
+            try {
+                connecting { http.newCall(request).execute() }
+            } catch (e: IOException) {
+                Log.w(TAG, "Request failed again: ${e.javaClass.simpleName} ${e.message}")
+                throw ServerException("Can't reach the server. Check your connection.").initCause(e)
+            }
         }
         response.use {
             val text = it.body.string()
@@ -191,6 +204,10 @@ class Server(
      * Tries again for a moment if there was no connection, as the phone may need a little time to give
      * it back to an app that returns to the screen. Nothing was sent in these cases, so nothing happens twice.
      */
+    private companion object {
+        const val TAG = "ThesisCapsule"
+    }
+
     private suspend fun <T> connecting(action: () -> T): T {
         repeat(3) {
             try {
