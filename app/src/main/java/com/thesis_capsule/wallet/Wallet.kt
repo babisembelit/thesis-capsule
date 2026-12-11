@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable
 import androidx.activity.ComponentActivity
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
 import com.solanamobile.seekerconnect.SeekerConnectConfig
@@ -20,6 +21,7 @@ import com.solanamobile.seekerconnect.android.MwaSeekerLink
 import com.solanamobile.seekerconnect.android.SharedPreferencesAuthorizationCache
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** The message is written for the user. */
@@ -87,7 +89,7 @@ class Wallet(application: Application) {
     /** Opens wallet app [other], or the built-in wallet. */
     suspend fun connect(host: ComponentActivity, other: WalletApp?): String = attempt {
         if (seekerConnect.restore() == null) chosen = other?.packageName
-        seekerConnect.connect(host).accounts.first().address
+        seekerConnect.connect(host).accounts.first().address.also { backInFront(host) }
     }
 
     /** The wallet apps on this phone, without the built-in one and those that refuse to connect. */
@@ -111,8 +113,16 @@ class Wallet(application: Application) {
 
     suspend fun sign(host: ComponentActivity, transaction: ByteArray): ByteArray =
         attempt(declined = "This wallet is not connected any more. Nothing was sealed. Seal again to connect it.") {
-            seekerConnect.signTransactions(host, listOf(transaction)).single()
+            seekerConnect.signTransactions(host, listOf(transaction)).single().also { backInFront(host) }
         }
+
+    /**
+     * Waits until the app is on screen again after the wallet answered. Android takes away the app's
+     * internet a few seconds after another app covers it, so a request sent before that would fail.
+     */
+    private suspend fun backInFront(host: ComponentActivity) {
+        host.lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED || it == Lifecycle.State.DESTROYED }
+    }
 
     suspend fun disconnect() = attempt { seekerConnect.disconnect() }
 

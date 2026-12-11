@@ -24,7 +24,7 @@ android {
             buildConfigField("String", "SERVER_URL", "\"http://localhost:8787\"")
         }
         release {
-            buildConfigField("String", "SERVER_URL", "\"\"") // Set when the server is deployed.
+            buildConfigField("String", "SERVER_URL", "\"https://thesis-capsule.weekendwallstreet.workers.dev\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

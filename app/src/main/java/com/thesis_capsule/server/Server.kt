@@ -4,6 +4,7 @@ import com.thesis_capsule.BuildConfig
 import com.thesis_capsule.capsule.Metric
 import com.thesis_capsule.capsule.Rule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -15,6 +16,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 import java.time.Duration
 import java.time.LocalDate
 import java.util.Base64
@@ -170,7 +173,7 @@ class Server(
             .apply { body?.let { post(it.toRequestBody("application/json".toMediaType())) } }
             .build()
         val response = try {
-            http.newCall(request).execute()
+            connecting { http.newCall(request).execute() }
         } catch (e: IOException) {
             throw ServerException("Can't reach the server. Check your connection.").initCause(e)
         }
@@ -182,5 +185,21 @@ class Server(
             }
             text
         }
+    }
+
+    /**
+     * Tries again for a moment if there was no connection, as the phone may need a little time to give
+     * it back to an app that returns to the screen. Nothing was sent in these cases, so nothing happens twice.
+     */
+    private suspend fun <T> connecting(action: () -> T): T {
+        repeat(3) {
+            try {
+                return action()
+            } catch (_: UnknownHostException) {
+            } catch (_: ConnectException) {
+            }
+            delay(700)
+        }
+        return action()
     }
 }
