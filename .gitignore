@@ -22,3 +22,17 @@ local.properties
 .env.*
 !.env.example
 .dev.vars*
+
+# Other generated files
+build/
+*.apk
+*.aab
+*.hprof
+*.log
+/.idea/
+/.kotlin/
+
+# Tools for AI coding assistants, from the template. Not part of the app.
+/.agents/
+/.claude/
+/skills-lock.json
