@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="screen">#131923</color>
-    <color name="wax">#C93A4C</color>
-    <color name="wax_dent">#FAD0D5</color>
+    <color name="screen">#1D2024</color>
 </resources>

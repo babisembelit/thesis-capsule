@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -48,7 +49,7 @@ import com.thesis_capsule.capsule.MakeScreen
 import com.thesis_capsule.token.SearchScreen
 import com.thesis_capsule.token.TokenScreen
 import com.thesis_capsule.token.TokenViewModel
-import com.thesis_capsule.ui.InkButton
+import com.thesis_capsule.ui.SoftButton
 import com.thesis_capsule.ui.shortAddress
 import com.thesis_capsule.ui.theme.ThesisCapsuleTheme
 
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
                 TopAppBar(
                     title = {
@@ -146,9 +148,10 @@ class MainActivity : ComponentActivity() {
                     },
                     actions = {
                         if (place.screen != Screen.Wallet) {
-                            InkButton(address?.let(::shortAddress) ?: "Wallet", onClick = { go(Screen.Wallet) }, Modifier.padding(end = 12.dp), minHeight = 40.dp)
+                            SoftButton(address?.let(::shortAddress) ?: "Wallet", onClick = { go(Screen.Wallet) }, Modifier.padding(end = 12.dp), minHeight = 40.dp)
                         }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 )
             },
         ) { innerPadding ->

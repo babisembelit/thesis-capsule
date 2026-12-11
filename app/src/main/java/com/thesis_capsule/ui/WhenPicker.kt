@@ -1,8 +1,7 @@
 package com.thesis_capsule.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -27,13 +26,13 @@ import androidx.compose.ui.unit.dp
 import com.thesis_capsule.capsule.MIN_WAIT_MINUTES
 import com.thesis_capsule.capsule.isTooSoon
 import com.thesis_capsule.capsule.toMillis
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.delay
 
 private enum class Picking { NOTHING, DATE, TIME }
 
@@ -43,17 +42,26 @@ fun WhenPicker(value: LocalDateTime, onChange: (LocalDateTime) -> Unit, enabled:
     var picking by remember { mutableStateOf(Picking.NOTHING) }
     val now by rememberNow()
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InkButton(formatDate(value.toMillis()), onClick = { picking = Picking.DATE }, enabled = enabled)
-            InkButton("%02d:%02d".format(value.hour, value.minute), onClick = { picking = Picking.TIME }, enabled = enabled)
+    val tooSoon = value.toMillis() < now + MIN_WAIT_MINUTES * 60_000
+    Column(modifier) {
+        GroupRow(0, 2) {
+            Column(Modifier.weight(1f)) {
+                Text("Date", style = MaterialTheme.typography.titleMedium)
+                if (!tooSoon) Text(formatTimeLeft(now, value.toMillis()), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SoftButton(formatDate(value.toMillis()), onClick = { picking = Picking.DATE }, enabled = enabled)
         }
-        val tooSoon = value.toMillis() < now + MIN_WAIT_MINUTES * 60_000
-        Text(
-            if (tooSoon) "Choose a time at least $MIN_WAIT_MINUTES minutes from now" else formatTimeLeft(now, value.toMillis()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (tooSoon) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        GroupRow(1, 2) {
+            Text("Time", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            SoftButton("%02d:%02d".format(value.hour, value.minute), onClick = { picking = Picking.TIME }, enabled = enabled)
+        }
+        if (tooSoon) {
+            Text(
+                "Choose a time at least $MIN_WAIT_MINUTES minutes from now",
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+            )
+        }
     }
 
     when (picking) {

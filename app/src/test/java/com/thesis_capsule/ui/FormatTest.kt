@@ -50,4 +50,16 @@ class FormatTest {
         assertEquals("tomorrow", formatTimeLeft(now, now + 25 * 60 * minute, zone))
         assertEquals("in 30 days", formatTimeLeft(now, now + 30 * 24 * 60 * minute, zone))
     }
+
+    @Test
+    fun timeLeftInParts() {
+        val zone = ZoneId.of("Asia/Jakarta")
+        val now = 1_796_909_550_000 // 10 Dec 2026, 20:32:30
+        val hour = 3_600_000L
+        assertEquals("Ready" to "", timeLeftParts(now, now, zone))
+        assertEquals("30" to "min", timeLeftParts(now, now + hour / 2, zone))
+        assertEquals("1" to "hour", timeLeftParts(now, now + hour, zone))
+        assertEquals("1" to "day", timeLeftParts(now, now + 25 * hour, zone))
+        assertEquals("30" to "days", timeLeftParts(now, now + 30 * 24 * hour, zone))
+    }
 }

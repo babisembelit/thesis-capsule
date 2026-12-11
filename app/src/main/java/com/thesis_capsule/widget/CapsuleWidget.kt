@@ -1,7 +1,6 @@
 package com.thesis_capsule.widget
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -9,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -22,18 +23,15 @@ import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -48,12 +46,6 @@ import com.thesis_capsule.capsule.Capsule
 import com.thesis_capsule.ui.formatChange
 import com.thesis_capsule.ui.formatPrice
 import com.thesis_capsule.ui.formatTime
-import com.thesis_capsule.ui.theme.InkDark
-import com.thesis_capsule.ui.theme.InkLight
-import com.thesis_capsule.ui.theme.LetterDark
-import com.thesis_capsule.ui.theme.LetterLight
-import com.thesis_capsule.ui.theme.MutedDark
-import com.thesis_capsule.ui.theme.MutedLight
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -81,69 +73,76 @@ class CapsuleWidget : GlanceAppWidget() {
             val capsules by app.store.capsules.collectAsState()
             val showClaim by app.widget.showClaim.collectAsState()
             val price by app.widget.price.collectAsState()
-            Content(capsules.orEmpty().nextToOpen(), price, showClaim)
+            // Without colours of its own, the theme follows the wallpaper like the app does.
+            GlanceTheme { Content(capsules.orEmpty().nextToOpen(), price, showClaim) }
         }
     }
 }
 
-// The same colours as in the app, by day and by night.
-private val paper = ColorProvider(LetterLight, LetterDark)
-private val ink = ColorProvider(InkLight, InkDark)
-private val mutedInk = ColorProvider(MutedLight, MutedDark)
-
 @Composable
 private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) {
     val context = LocalContext.current
-    Column(
+    Row(
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(paper)
-            .cornerRadius(24.dp)
+            .background(GlanceTheme.colors.widgetBackground)
+            .cornerRadius(28.dp)
             .clickable(actionStartActivity(MainActivity.intent(context, capsule?.id)))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (capsule == null) {
-            Image(ImageProvider(R.drawable.ic_seal), contentDescription = null, modifier = GlanceModifier.size(44.dp))
-            Spacer(GlanceModifier.height(8.dp))
-            Line("No sealed capsule", size = 16, serif = true)
-            Line("Tap to say why you're buying a token", muted = true)
-            return@Column
+            Waves { Image(ImageProvider(R.drawable.ic_mic), null, GlanceModifier.size(40.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)) }
+            Spacer(GlanceModifier.width(16.dp))
+            Column {
+                Line("No sealed capsule", size = 18, bold = true)
+                Line("Tap to say why you're buying a token", muted = true, lines = 2)
+            }
+            return@Row
         }
         val numbers = capsule.content.numbers
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
-            tokenImage(numbers.image)?.let {
-                Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(36.dp).cornerRadius(18.dp))
-                Spacer(GlanceModifier.width(12.dp))
+        Waves {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val (value, unit) = widgetNumber(System.currentTimeMillis(), capsule.content.opensAt)
+                Text(value, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, if (value.length > 3) 18.sp else 32.sp, FontWeight.Bold))
+                if (unit.isNotEmpty()) Text(unit, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, 13.sp, FontWeight.Medium))
             }
-            Column(GlanceModifier.defaultWeight()) {
-                Line(numbers.name, size = 16, serif = true)
-                Line(opensText(System.currentTimeMillis(), capsule.content.opensAt), muted = true)
+        }
+        Spacer(GlanceModifier.width(16.dp))
+        Column(GlanceModifier.defaultWeight()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                tokenImage(numbers.image)?.let {
+                    Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(24.dp).cornerRadius(12.dp))
+                    Spacer(GlanceModifier.width(8.dp))
+                }
+                Line(numbers.name, size = 18, bold = true)
             }
-            Spacer(GlanceModifier.width(8.dp))
-            Image(ImageProvider(R.drawable.ic_seal), contentDescription = null, modifier = GlanceModifier.size(44.dp))
+            Line(claimText(capsule, showClaim))
+            val latest = price?.takeIf { it.tokenId == numbers.id }
+            if (latest != null) {
+                Line("${formatPrice(latest.price)}, ${formatChange(numbers.price, latest.price)} since sealed")
+            }
+            Line(opensText(System.currentTimeMillis(), capsule.content.opensAt), size = 12, muted = true)
+            Line(if (latest == null) "Waiting for CoinGecko's price" else "Data by CoinGecko, ${formatTime(latest.time)}", size = 11, muted = true)
         }
-        Spacer(GlanceModifier.height(8.dp))
-        Line(claimText(capsule, showClaim))
-        val latest = price?.takeIf { it.tokenId == numbers.id }
-        if (latest != null) {
-            Line("${formatPrice(latest.price)}, ${formatChange(numbers.price, latest.price)} since sealed")
-        }
-        Spacer(GlanceModifier.height(4.dp))
-        Line(if (latest == null) "Waiting for CoinGecko's price" else "Data by CoinGecko, ${formatTime(latest.time)}", size = 11, muted = true)
     }
 }
 
 @Composable
-private fun Line(text: String, size: Int = 14, serif: Boolean = false, muted: Boolean = false) = Text(
+private fun Waves(content: @Composable () -> Unit) = Box(GlanceModifier.size(88.dp), contentAlignment = Alignment.Center) {
+    Image(ImageProvider(R.drawable.ic_waves), null, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
+    content()
+}
+
+@Composable
+private fun Line(text: String, size: Int = 14, bold: Boolean = false, muted: Boolean = false, lines: Int = 1) = Text(
     text,
-    maxLines = 1,
+    maxLines = lines,
     style = TextStyle(
-        color = if (muted) mutedInk else ink,
-        fontFamily = if (serif) FontFamily.Serif else null,
+        color = if (muted) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
         fontSize = size.sp,
-        fontWeight = if (serif) FontWeight.Bold else FontWeight.Normal,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
     ),
 )
 
@@ -167,13 +166,27 @@ fun claimText(capsule: Capsule, showClaim: Boolean): String {
     }
 }
 
+/** Whole days for the big number, for the same reason as in [opensText]. */
+fun widgetNumber(now: Long, opensAt: Long, zone: ZoneId = ZoneId.systemDefault()): Pair<String, String> {
+    if (now >= opensAt) return "Ready" to ""
+    return when (val days = daysBetween(now, opensAt, zone)) {
+        0L -> "Today" to ""
+        1L -> "1" to "day"
+        else -> "$days" to "days"
+    }
+}
+
 /**
  * The widget may go hours without a redraw, so it counts only whole days and always names the date.
  */
 fun opensText(now: Long, opensAt: Long, zone: ZoneId = ZoneId.systemDefault()): String {
     if (now >= opensAt) return "Ready to open"
-    fun day(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-    val days = ChronoUnit.DAYS.between(day(now), day(opensAt))
+    val days = daysBetween(now, opensAt, zone)
     val date = formatTime(opensAt, zone)
     return if (days >= 2) "$days days left, opens ${date.substringBefore(',')}" else "Opens $date"
+}
+
+private fun daysBetween(from: Long, to: Long, zone: ZoneId): Long {
+    fun day(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+    return ChronoUnit.DAYS.between(day(from), day(to))
 }

@@ -62,6 +62,18 @@ fun formatTimeLeft(now: Long, time: Long, zone: ZoneId = ZoneId.systemDefault())
     }
 }
 
+/** The time until [time] as a number and its unit, for a big display: "29" and "days". */
+fun timeLeftParts(now: Long, time: Long, zone: ZoneId = ZoneId.systemDefault()): Pair<String, String> {
+    val text = formatTimeLeft(now, time, zone)
+    if (text == "now") return "Ready" to ""
+    if (text == "tomorrow") return "1" to "day"
+    val (value, unit) = text.removePrefix("in ").split(' ')
+    return value to when (unit) {
+        "h" -> if (value == "1") "hour" else "hours"
+        else -> unit
+    }
+}
+
 private val timeFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.US)
 
 fun formatTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =

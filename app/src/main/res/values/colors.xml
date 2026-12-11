@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The same as Screen, Wax and WaxDent in ui/theme/Color.kt. -->
-    <color name="screen">#E3E8EE</color>
-    <color name="wax">#A81E32</color>
-    <color name="wax_dent">#F2B9BF</color>
+    <color name="screen">#EDEDF4</color>
 </resources>

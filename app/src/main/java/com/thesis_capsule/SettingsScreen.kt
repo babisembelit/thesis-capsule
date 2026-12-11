@@ -17,8 +17,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -44,7 +44,9 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
-import com.thesis_capsule.ui.InkButton
+import com.thesis_capsule.ui.GroupRow
+import com.thesis_capsule.ui.GroupTitle
+import com.thesis_capsule.ui.SoftButton
 import com.thesis_capsule.wallet.WalletApp
 import com.thesis_capsule.widget.CapsuleWidgetReceiver
 import com.thesis_capsule.widget.WidgetState
@@ -71,45 +73,50 @@ fun SettingsScreen(
         WalletDialog(wallets, onChoose = { choices = null; onConnect(it) }, onDismiss = { choices = null })
     }
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Wallet", style = MaterialTheme.typography.titleLarge)
-        Text("It signs your seals on Solana devnet. Our server pays the fee, so it can be empty.")
-        Text("Your capsules are saved on this phone. Disconnecting doesn't hide or delete them.")
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        GroupTitle("Wallet")
+        GroupRow(0, 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (address != null) Text(address, style = MaterialTheme.typography.titleMedium)
+                Text("It signs your seals on Solana devnet. Our server pays the fee, so it can be empty.")
+                Text("Your capsules are saved on this phone. Disconnecting doesn't hide or delete them.", color = muted)
+                if (address != null) SoftButton("Disconnect", onClick = onDisconnect)
+            }
+        }
         if (address == null) {
             // The library's button has a fixed size and loses its last word when the text is very large.
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
-                SeekerConnectButton(onClick = { onConnect(null) })
-                // The same size and shape as the button above, which the library draws.
-                OutlinedButton(
-                    onClick = { choices = otherWallets() },
-                    modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                ) { Text("Use another wallet", fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SeekerConnectButton(onClick = { onConnect(null) })
+                    // The same size and shape as the button above, which the library draws.
+                    OutlinedButton(
+                        onClick = { choices = otherWallets() },
+                        modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
+                    ) { Text("Use another wallet", fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                }
             }
-        } else {
-            Text(address)
-            InkButton("Disconnect", onClick = onDisconnect)
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
 
-        HorizontalDivider()
-        Text("Home-screen widget", style = MaterialTheme.typography.titleLarge)
-        Text("Shows the capsule that opens next. Its price updates about every 2 hours.")
-        InkButton(
-            "Add to home screen",
-            onClick = { scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(CapsuleWidgetReceiver::class.java) } },
-        )
-        Setting("Show my claim", "Others can see your home screen. Turn this off to hide what you claimed.", showClaim, widget::setShowClaim)
+        GroupTitle("Home-screen widget")
+        GroupRow(0, 2) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Shows the capsule that opens next. Its price updates about every 2 hours.")
+                SoftButton(
+                    "Add to home screen",
+                    onClick = { scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(CapsuleWidgetReceiver::class.java) } },
+                )
+            }
+        }
+        Setting(1, 2, "Show my claim", "Others can see your home screen. Turn this off to hide what you claimed.", showClaim, widget::setShowClaim)
 
-        HorizontalDivider()
-        Text("AI", style = MaterialTheme.typography.titleLarge)
-        Setting("Find claims with AI", "Sends a recording or note to our server only when you ask for claims. No copy is kept.", mayUseAi, onMayUseAi)
+        GroupTitle("AI")
+        Setting(0, 1, "Find claims with AI", "Sends a recording or note to our server only when you ask for claims. No copy is kept.", mayUseAi, onMayUseAi)
     }
 }
 
@@ -141,15 +148,11 @@ private fun WalletDialog(wallets: List<WalletApp>, onChoose: (WalletApp) -> Unit
 }
 
 @Composable
-private fun Setting(title: String, details: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().toggleable(isOn, role = Role.Switch, onValueChange = onChange),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun Setting(index: Int, count: Int, title: String, details: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    GroupRow(index, count, Modifier.toggleable(isOn, role = Role.Switch, onValueChange = onChange)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = isOn, onCheckedChange = null)
     }

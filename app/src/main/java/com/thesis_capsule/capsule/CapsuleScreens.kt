@@ -9,16 +9,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,12 +28,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,18 +55,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -70,19 +70,23 @@ import com.thesis_capsule.R
 import com.thesis_capsule.server.TokenNumbers
 import com.thesis_capsule.token.CoinGeckoCredit
 import com.thesis_capsule.token.TokenImage
-import com.thesis_capsule.ui.InkButton
-import com.thesis_capsule.ui.Letter
-import com.thesis_capsule.ui.MarkBadge
-import com.thesis_capsule.ui.Seal
+import com.thesis_capsule.ui.BigNumber
+import com.thesis_capsule.ui.FloatingSpace
+import com.thesis_capsule.ui.GroupRow
+import com.thesis_capsule.ui.GroupTitle
+import com.thesis_capsule.ui.MainButton
+import com.thesis_capsule.ui.MarkIcon
+import com.thesis_capsule.ui.SoftButton
 import com.thesis_capsule.ui.Waveform
-import com.thesis_capsule.ui.WaxButton
 import com.thesis_capsule.ui.formatChange
 import com.thesis_capsule.ui.formatDate
 import com.thesis_capsule.ui.formatTime
-import com.thesis_capsule.ui.formatTimeLeft
+import com.thesis_capsule.ui.pressShape
 import com.thesis_capsule.ui.rememberNow
 import com.thesis_capsule.ui.shortAddress
-import com.thesis_capsule.ui.theme.capsuleColors
+import com.thesis_capsule.ui.theme.rightColors
+import com.thesis_capsule.ui.timeLeftParts
+import com.thesis_capsule.widget.nextToOpen
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,131 +102,132 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow()
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val (opened, sealed) = capsules.orEmpty().partition { it.isOpen }
+    val next = sealed.nextToOpen()
+    val later = sealed.filter { it != next }
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FloatingSpace)) {
             if (capsules?.isEmpty() == true) {
                 item {
-                    Letter(Modifier.padding(top = 8.dp), spacing = 16.dp) {
-                        Seal(72.dp, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-                        Text(
-                            "Say why you're buying a token, seal it, and let CoinGecko's numbers tell you later if you were right.",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                    Text(
+                        "Say why you're buying a token, seal it, and let CoinGecko's numbers tell you later if you were right.",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+                    )
                 }
             }
-            val (opened, sealed) = capsules.orEmpty().partition { it.isOpen }
-            if (sealed.isNotEmpty()) item { Heading("Sealed") }
-            items(sealed, key = { it.id }) { CapsuleCard(it, now, onClick = { onOpen(it.id) }) }
-            if (opened.isNotEmpty()) {
-                item {
-                    Heading("Archive")
-                    RecordText(opened.record())
+            next?.let { item(key = it.id) { NextCapsule(it, now, onClick = { onOpen(it.id) }) } }
+            draftSymbol?.let {
+                item(key = "draft") {
+                    SoftButton("Finish your $it capsule", onClick = onContinue, minHeight = 56.dp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 }
             }
-            items(opened, key = { it.id }) { CapsuleCard(it, now, onClick = { onOpen(it.id) }) }
+            if (later.isNotEmpty()) item { GroupTitle("Sealed") }
+            itemsIndexed(later, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, later.size, onClick = { onOpen(it.id) }) }
+            if (opened.isNotEmpty()) item { GroupTitle("Archive"); RecordText(opened.record()) }
+            itemsIndexed(opened, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, opened.size, onClick = { onOpen(it.id) }) }
             if (capsules != null) {
                 item(key = sample.id) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Heading("See how a capsule opens")
-                        CapsuleCard(sample, now, onClick = { onOpen(sample.id) })
+                    Column {
+                        GroupTitle("See how a capsule opens")
+                        CapsuleRow(sample, now, 0, 1, onClick = { onOpen(sample.id) })
                     }
                 }
             }
         }
-        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            draftSymbol?.let {
-                InkButton("Finish your $it capsule", onClick = onContinue, modifier = Modifier.fillMaxWidth())
-            }
-            WaxButton("New capsule", onClick = onNew, modifier = Modifier.fillMaxWidth())
+        ExtendedFloatingActionButton(
+            onClick = onNew,
+            containerColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).height(72.dp),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("New capsule", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
-
-@Composable
-private fun Heading(text: String) =
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
 
 /** How often the claims in opened capsules came true. */
 @Composable
 private fun RecordText(record: Record) {
-    Text(
-        if (record.marked == 0) "None of your claims is marked yet."
-        else "${record.right} of ${record.marked} claims came true, ${(100.0 * record.right / record.marked).roundToInt()}%",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    if (record.marked > 0 && record.unmarked > 0) {
-        Text("${record.unmarked} not marked yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** How many claims of an open capsule were right and wrong. */
-@Composable
-private fun MarkCounts(results: Collection<ClaimResult>) {
-    val counts = results.groupingBy { it.mark }.eachCount()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf(Mark.RIGHT, Mark.WRONG).forEach { mark ->
-            val count = counts[mark] ?: return@forEach
-            val isRight = mark == Mark.RIGHT
-            val color = with(MaterialTheme.capsuleColors) { if (isRight) right else wrong }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(
-                    painterResource(if (isRight) R.drawable.ic_right else R.drawable.ic_wrong),
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text("$count ${mark.label.lowercase()}", style = MaterialTheme.typography.labelLarge, color = color)
+    Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (record.marked > 0) Text("${(100.0 * record.right / record.marked).roundToInt()}%", style = MaterialTheme.typography.displayMedium)
+        Column {
+            Text(
+                if (record.marked == 0) "None of your claims is marked yet." else "${record.right} of ${record.marked} claims came true",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (record.marked > 0 && record.unmarked > 0) {
+                Text("${record.unmarked} not marked yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** A folded letter: closed with wax, or with the wax broken. */
+private fun Capsule.claimText() = content.claims.first().describe() + (content.claims.size - 1).let { if (it > 0) " +$it more" else "" }
+
+/** The capsule that opens next, with the time left as the biggest thing on the screen. */
 @Composable
-private fun CapsuleCard(capsule: Capsule, now: Long, onClick: () -> Unit) {
-    val line = MaterialTheme.colorScheme.outlineVariant
-    val isReady = !capsule.isOpen && now >= capsule.content.opensAt
+private fun NextCapsule(capsule: Capsule, now: Long, onClick: () -> Unit) {
+    val touches = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, line),
+        shape = pressShape(touches, round = 32.dp, pressed = 20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        interactionSource = touches,
     ) {
-        Row(
-            modifier = Modifier
-                .drawBehind { if (!capsule.isOpen) drawFlap(line, Offset(size.width - (SEAL_END + SEAL_SIZE / 2).toPx(), size.height / 2)) }
-                .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = SEAL_END),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TokenImage(capsule.content.numbers.image, 40.dp)
+        Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(capsule.content.numbers.name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    capsule.content.claims.first().describe() + (capsule.content.claims.size - 1).let { if (it > 0) " +$it more" else "" },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (capsule.isOpen && capsule.results.isNotEmpty()) MarkCounts(capsule.results.values)
-                Text(
-                    capsule.statusText(now),
-                    style = if (isReady) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
-                    color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                TokenImage(capsule.content.numbers.image, 40.dp)
+                Text(capsule.content.numbers.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(capsule.claimText(), style = MaterialTheme.typography.bodyLarge)
+                Text(capsule.statusText(now), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             }
-            Seal(SEAL_SIZE, broken = if (capsule.isOpen) 1f else 0f)
+            val (value, unit) = timeLeftParts(now, capsule.content.opensAt)
+            BigNumber(value, unit, 136.dp)
         }
     }
 }
 
-private val SEAL_SIZE = 52.dp
-private val SEAL_END = 20.dp
-
-/** The folds of an envelope that meet under the seal at [tip], from the two right corners. */
-private fun DrawScope.drawFlap(color: Color, tip: Offset) {
-    drawLine(color, Offset(size.width, 0f), tip, 1.dp.toPx())
-    drawLine(color, Offset(size.width, size.height), tip, 1.dp.toPx())
+@Composable
+private fun CapsuleRow(capsule: Capsule, now: Long, index: Int, count: Int, onClick: () -> Unit) {
+    val isReady = !capsule.isOpen && now >= capsule.content.opensAt
+    GroupRow(index, count, onClick = onClick) {
+        TokenImage(capsule.content.numbers.image, 44.dp)
+        Column(Modifier.weight(1f)) {
+            Text(capsule.content.numbers.name, style = MaterialTheme.typography.titleMedium)
+            Text(capsule.claimText(), style = MaterialTheme.typography.bodyMedium)
+            val marks = capsule.results.values.groupingBy { it.mark }.eachCount()
+            if (capsule.isOpen && marks.isNotEmpty()) {
+                Text(
+                    listOf(Mark.RIGHT, Mark.WRONG).mapNotNull { mark -> marks[mark]?.let { "$it ${mark.label.lowercase()}" } }.joinToString(),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            Text(
+                capsule.statusText(now),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isReady) FontWeight.SemiBold else null,
+                color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val marks = capsule.results.values.map { it.mark }
+        when {
+            !capsule.isOpen -> {
+                val (value, unit) = timeLeftParts(now, capsule.content.opensAt)
+                BigNumber(value, unit, 60.dp, color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer)
+            }
+            // One sign is clear only when every claim ended the same way.
+            marks.isNotEmpty() && marks.all { it == Mark.RIGHT } -> MarkIcon(isRight = true)
+            marks.isNotEmpty() && marks.all { it == Mark.WRONG } -> MarkIcon(isRight = false)
+        }
+    }
 }
 
 private fun Capsule.statusText(now: Long): String = when {
@@ -230,7 +235,7 @@ private fun Capsule.statusText(now: Long): String = when {
     openedEarly -> "Opened early, ${formatTime(openedAt!!)}"
     isOpen -> "Opened ${formatTime(openedAt!!)}"
     now >= content.opensAt -> "Ready to open"
-    else -> "Opens ${formatTimeLeft(now, content.opensAt)} · ${formatTime(content.opensAt)}"
+    else -> "Opens ${formatTime(content.opensAt)}"
 }
 
 @Composable
@@ -240,96 +245,74 @@ fun CapsuleScreen(capsule: Capsule, findings: Findings, isPlaying: Boolean, acti
     DisposableEffect(capsule.id) { onDispose { actions.stopPlaying() } }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Row(
-                modifier = Modifier.padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TokenImage(capsule.content.numbers.image, 48.dp)
+                TokenImage(capsule.content.numbers.image, 56.dp)
                 Column {
-                    Text(capsule.content.numbers.name, style = MaterialTheme.typography.headlineSmall)
+                    Text(capsule.content.numbers.name, style = MaterialTheme.typography.headlineMedium)
                     Text(capsule.statusText(now), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (capsule.isSample) SampleNotice(capsule)
             AnimatedContent(
                 targetState = capsule.isOpen,
-                transitionSpec = { fadeIn(tween(400, delayMillis = 100)) togetherWith fadeOut(tween(150)) },
+                transitionSpec = {
+                    (fadeIn(tween(350)) + slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it / 10 }) togetherWith fadeOut(tween(150))
+                },
                 label = "opening",
             ) { isOpen ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (isOpen) OpenCapsule(capsule, findings, isPlaying, actions) else SealedCapsule(capsule, now, actions)
-                }
+                Column { if (isOpen) OpenCapsule(capsule, findings, isPlaying, actions) else SealedCapsule(capsule, now, actions) }
             }
-            if (!capsule.isSample) SealProofLine(capsule, findings.takeIf { capsule.isOpen }?.seal)
+            if (!capsule.isSample) SealProof(capsule, findings.takeIf { capsule.isOpen }?.seal)
         }
-        CoinGeckoCredit()
+        CoinGeckoCredit(Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
 @Composable
 private fun SampleNotice(capsule: Capsule) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.5.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text("This is a sample", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "We wrote it later as an example, and it was never sealed on Solana. The numbers are CoinGecko's real ones " +
-                "from ${formatDate(capsule.content.createdAt)} to ${formatDate(capsule.content.opensAt)}.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    GroupRow(0, 1, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Column {
+            Text("This is a sample", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "We wrote it later as an example, and it was never sealed on Solana. The numbers are CoinGecko's real ones " +
+                    "from ${formatDate(capsule.content.createdAt)} to ${formatDate(capsule.content.opensAt)}.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 
-/** The back of a closed envelope. The seal is pressed on right after sealing, and cracks when [broken] goes to 1. */
+/** The time left, filling the width. It springs in right after sealing, and flies open when [opening] goes to 1. */
 @Composable
-private fun Envelope(isNew: Boolean, broken: Float) {
-    val line = MaterialTheme.colorScheme.outlineVariant
+private fun Countdown(opensAt: Long, now: Long, isNew: Boolean, opening: () -> Float) {
     val touch = LocalHapticFeedback.current
-    var isPressed by rememberSaveable { mutableStateOf(!isNew) }
-    val press = remember { Animatable(if (isPressed) 1f else 0f) }
+    var hasArrived by rememberSaveable { mutableStateOf(!isNew) }
+    val arrival = remember { Animatable(if (hasArrived) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (isPressed) return@LaunchedEffect
-        delay(350) // Until the page has arrived.
-        press.animateTo(1f, tween(280, easing = FastOutLinearInEasing))
+        if (hasArrived) return@LaunchedEffect
+        delay(300) // Until the page has arrived.
+        hasArrived = true
         touch.performHapticFeedback(HapticFeedbackType.LongPress)
-        isPressed = true
+        arrival.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth().height(176.dp),
-        shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, line),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.drawBehind {
-                val tip = Offset(size.width / 2, size.height / 2)
-                val width = 1.dp.toPx()
-                drawLine(line, Offset.Zero, tip, width)
-                drawLine(line, Offset(size.width, 0f), tip, width)
-                drawLine(line, Offset(0f, size.height), tip, width)
-                drawLine(line, Offset(size.width, size.height), tip, width)
+    val (value, unit) = timeLeftParts(now, opensAt)
+    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+        BigNumber(
+            value,
+            unit,
+            size = 248.dp,
+            turn = { 120 * (arrival.value - 1) + 160 * opening() },
+            modifier = Modifier.graphicsLayer {
+                scaleX = (0.4f + 0.6f * arrival.value) * (1 + 0.5f * opening())
+                scaleY = scaleX
+                alpha = (arrival.value * 3).coerceIn(0f, 1f) * (1 - opening())
             },
-        ) {
-            Seal(
-                size = 104.dp,
-                broken = broken,
-                modifier = Modifier.graphicsLayer {
-                    alpha = (press.value * 2).coerceAtMost(1f)
-                    scaleX = 1.8f - 0.8f * press.value
-                    scaleY = scaleX
-                },
-            )
-        }
+        )
     }
 }
 
@@ -338,32 +321,39 @@ private fun SealedCapsule(capsule: Capsule, now: Long, actions: CapsuleViewModel
     var confirming by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
-    val broken = remember(capsule.id) { Animatable(0f) }
+    val opening = remember(capsule.id) { Animatable(0f) }
     fun open() {
-        if (broken.isRunning) return
+        if (opening.value > 0f || opening.isRunning) return
         scope.launch {
             touch.performHapticFeedback(HapticFeedbackType.LongPress)
-            broken.animateTo(1f, tween(450))
+            launch { opening.animateTo(1f, tween(380, easing = FastOutLinearInEasing)) }
+            delay(220) // The note arrives while the countdown still fades.
             actions.open(capsule.id)
         }
     }
 
-    Envelope(isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS, broken = broken.value)
+    val isReady = now >= capsule.content.opensAt
+    Countdown(capsule.content.opensAt, now, isNew = !capsule.isSample && now - capsule.content.createdAt < JUST_SEALED_MS, opening = { opening.value })
+    if (isReady) MainButton("Open capsule", onClick = ::open, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
     Text(
         if (capsule.content.audioSha256 != null) "Your recording and the numbers stay closed until it opens." else "The note and the numbers stay closed until it opens.",
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     )
-    if (now >= capsule.content.opensAt) WaxButton("Open capsule", onClick = ::open, modifier = Modifier.fillMaxWidth())
-    capsule.content.claims.forEach { claim ->
-        HorizontalDivider()
-        Column {
-            Text(claim.describe(), style = MaterialTheme.typography.titleMedium)
-            Text("On ${formatTime(claim.dueAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    GroupTitle("What will prove you right")
+    capsule.content.claims.forEachIndexed { index, claim ->
+        GroupRow(index, capsule.content.claims.size) {
+            Column {
+                Text(claim.describe(), style = MaterialTheme.typography.titleMedium)
+                Text("On ${formatTime(claim.dueAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
-    if (now < capsule.content.opensAt) {
-        HorizontalDivider()
-        ReminderLine()
-        InkButton("Open early", onClick = { confirming = true }, modifier = Modifier.fillMaxWidth())
+    if (!isReady) {
+        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ReminderLine()
+            SoftButton("Open early", onClick = { confirming = true }, minHeight = 56.dp, modifier = Modifier.fillMaxWidth())
+        }
     }
     if (confirming) {
         AlertDialog(
@@ -376,7 +366,7 @@ private fun SealedCapsule(capsule: Capsule, now: Long, actions: CapsuleViewModel
     }
 }
 
-/** A capsule this new came straight from the wallet, so its seal is shown being pressed. */
+/** A capsule this new came straight from the wallet, so its countdown springs in. */
 private const val JUST_SEALED_MS = 3 * 60_000L
 
 /** Says if a reminder will come, and offers to allow it. */
@@ -394,12 +384,12 @@ private fun ReminderLine() {
         wasDenied = !granted
     }
     when {
-        isOn -> Text("We'll remind you when it's time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        isOn -> Text("We'll remind you when it's time.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !wasDenied ->
-            WaxButton("Remind me when it opens", onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth())
+            MainButton("Remind me when it opens", onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth())
         else -> {
             Text("Notifications are off for this app, so no reminder will come.")
-            InkButton(
+            SoftButton(
                 "Open notification settings",
                 onClick = {
                     context.startActivity(
@@ -414,62 +404,69 @@ private fun ReminderLine() {
 @Composable
 private fun OpenCapsule(capsule: Capsule, findings: Findings, isPlaying: Boolean, actions: CapsuleViewModel) {
     val content = capsule.content
-    Letter(spacing = 12.dp) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("To me, on ${formatDate(content.opensAt)}", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Seal(44.dp, broken = 1f)
-        }
-        if (content.note.isNotEmpty()) Text("“${content.note}”", style = MaterialTheme.typography.titleLarge)
-        if (content.audioSha256 != null) {
-            Recording(capsule.id, isPlaying, actions)
-            InkButton(
-                if (isPlaying) "Stop" else "Hear what you said",
-                onClick = { if (isPlaying) actions.stopPlaying() else actions.play(capsule.id) },
-                icon = if (isPlaying) R.drawable.ic_stop else R.drawable.ic_play,
-                modifier = Modifier.fillMaxWidth(),
-            )
+    if (content.note.isNotEmpty()) {
+        Text("“${content.note}”", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 24.dp))
+    }
+    if (content.audioSha256 != null) {
+        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Recording(capsule.id, isPlaying, actions)
+                MainButton(
+                    if (isPlaying) "Stop" else "Hear what you said",
+                    onClick = { if (isPlaying) actions.stopPlaying() else actions.play(capsule.id) },
+                    icon = if (isPlaying) R.drawable.ic_stop else R.drawable.ic_play,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 
+    GroupTitle("Were you right?")
     content.claims.forEachIndexed { index, claim ->
         val result = capsule.results[index] ?: findings.marks[index]
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(claim.describe(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            MarkBadge(
-                result?.mark?.label ?: if (findings.isLoading) "Checking…" else "Not checked",
-                isRight = when (result?.mark) {
-                    Mark.RIGHT -> true
-                    Mark.WRONG -> false
-                    else -> null
-                },
-            )
+        val isRight = when (result?.mark) {
+            Mark.RIGHT -> true
+            Mark.WRONG -> false
+            else -> null
         }
-        val sealed = claim.metric.of(content.numbers)
-        Text(
-            when {
-                result?.value != null && sealed != null ->
-                    "${claim.metric.format(sealed)} ${if (capsule.isSample) "on ${formatDate(content.numbers.time)}" else "when sealed"}, ${claim.metric.format(result.value)} on ${formatTime(result.valueTime ?: claim.dueAt)}"
-                result?.mark == Mark.CANT_CHECK -> "CoinGecko has no number for ${formatTime(claim.dueAt)}"
-                else -> "On ${formatTime(claim.dueAt)}"
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val (color, onColor) = when (isRight) {
+            true -> MaterialTheme.rightColors.run { container to this.content }
+            false -> MaterialTheme.colorScheme.run { errorContainer to onErrorContainer }
+            null -> MaterialTheme.colorScheme.run { surfaceBright to onSurface }
+        }
+        GroupRow(index, content.claims.size, color = color, contentColor = onColor) {
+            isRight?.let { MarkIcon(it) }
+            val sealed = claim.metric.of(content.numbers)
+            Column {
+                Text(result?.mark?.label ?: if (findings.isLoading) "Checking…" else "Not checked", style = MaterialTheme.typography.labelLarge)
+                Text(claim.describe(), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    when {
+                        result?.value != null && sealed != null ->
+                            "${claim.metric.format(sealed)} ${if (capsule.isSample) "on ${formatDate(content.numbers.time)}" else "when sealed"}, ${claim.metric.format(result.value)} on ${formatTime(result.valueTime ?: claim.dueAt)}"
+                        result?.mark == Mark.CANT_CHECK -> "CoinGecko has no number for ${formatTime(claim.dueAt)}"
+                        else -> "On ${formatTime(claim.dueAt)}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
     }
 
-    HorizontalDivider()
-    Text("Then and now", style = MaterialTheme.typography.titleLarge)
+    GroupTitle("Then and now")
     findings.error?.let {
-        Text(it, color = MaterialTheme.colorScheme.error)
-        InkButton("Try again", onClick = { actions.check(capsule.id) })
+        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
+        SoftButton("Try again", onClick = { actions.check(capsule.id) }, modifier = Modifier.padding(16.dp))
     }
-    if (findings.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (findings.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
     findings.now?.let { now ->
         ThenAndNow(content.numbers, now)
         Text(
             "${if (capsule.isSample) "Then is" else "Sealed with numbers from"} ${formatTime(content.numbers.time)}. Now is ${formatTime(now.time)}. Volume is a 7-day average.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
     }
 }
@@ -477,29 +474,17 @@ private fun OpenCapsule(capsule: Capsule, findings: Findings, isPlaying: Boolean
 /** Every number when the capsule was sealed, and today. */
 @Composable
 private fun ThenAndNow(sealed: TokenNumbers, now: TokenNumbers) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    // With large text there is no room for three columns, so each label gets its own line.
-    val isLarge = LocalDensity.current.fontScale > 1.3f
-    Letter(spacing = 12.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!isLarge) Spacer(Modifier.weight(1f))
-            Text("Then", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Text("Now", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        }
-        Metric.entries.forEach { metric ->
-            val then = metric.of(sealed)
-            val today = metric.of(now)
-            if (then == null && today == null) return@forEach
-            HorizontalDivider()
-            if (isLarge) Text(metric.label, color = muted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isLarge) Text(metric.label, Modifier.weight(1f), color = muted)
-                Text(then?.let(metric::format) ?: "No data", Modifier.weight(1f))
-                Column(Modifier.weight(1f)) {
-                    Text(today?.let(metric::format) ?: "No data", fontWeight = FontWeight.SemiBold)
-                    if (then != null && today != null) Text(formatChange(then, today), style = MaterialTheme.typography.bodySmall)
-                }
+    val metrics = Metric.entries.filter { it.of(sealed) != null || it.of(now) != null }
+    metrics.forEachIndexed { index, metric ->
+        val then = metric.of(sealed)
+        val today = metric.of(now)
+        GroupRow(index, metrics.size) {
+            Column(Modifier.weight(1f)) {
+                Text(metric.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${today?.let(metric::format) ?: "No data"} now", style = MaterialTheme.typography.titleMedium)
+                Text("${then?.let(metric::format) ?: "No data"} then", style = MaterialTheme.typography.bodyMedium)
             }
+            if (then != null && today != null) Text(formatChange(then, today), style = MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -522,14 +507,21 @@ internal fun Recording(id: String?, isPlaying: Boolean, actions: CapsuleViewMode
 internal const val RECORDING_BARS = 60
 
 @Composable
-private fun SealProofLine(capsule: Capsule, check: SealCheck?) {
+private fun SealProof(capsule: Capsule, check: SealCheck?) {
     val links = LocalUriHandler.current
-    HorizontalDivider()
-    Text(
-        capsule.sealedAt?.let { "Sealed ${formatTime(it)} on Solana devnet" } ?: "Waiting for Solana devnet to confirm the seal",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text("Signed by ${shortAddress(capsule.content.owner)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    check?.let { Text(it.label, color = if (it == SealCheck.CHANGED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-    InkButton("See the seal on Solana Explorer", onClick = { links.openUri("https://explorer.solana.com/tx/${capsule.signature}?cluster=devnet") })
+    GroupTitle("The seal")
+    GroupRow(0, 2) {
+        Column {
+            Text(
+                capsule.sealedAt?.let { "Sealed ${formatTime(it)} on Solana devnet" } ?: "Waiting for Solana devnet to confirm the seal",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text("Signed by ${shortAddress(capsule.content.owner)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            check?.let { Text(it.label, color = if (it == SealCheck.CHANGED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    GroupRow(1, 2, onClick = { links.openUri("https://explorer.solana.com/tx/${capsule.signature}?cluster=devnet") }) {
+        Text("See the seal on Solana Explorer", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
 }
