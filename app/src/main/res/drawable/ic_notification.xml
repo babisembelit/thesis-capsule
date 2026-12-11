@@ -2,15 +2,14 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="72"
+    android:viewportHeight="72">
     <group
-        android:pivotX="12"
-        android:pivotY="12"
-        android:rotation="45">
+        android:translateX="-18"
+        android:translateY="-18">
         <path
             android:fillColor="@android:color/white"
             android:fillType="evenOdd"
-            android:pathData="M7,7a5,5 0,0 1,10 0v10a5,5 0,0 1,-10 0zM9,13v4a3,3 0,0 0,6 0v-4z" />
+            android:pathData="M54,22c6,0 8,4 13,5s10,1 13,6 1,9 4,14 4,8 2,14 -6,7 -9,12 -4,9 -10,11 -8,-1 -14,0 -9,3 -14,0 -6,-7 -10,-10 -8,-6 -8,-12 3,-8 4,-14 -1,-10 4,-14 9,-2 13,-5 6,-7 12,-7zM40,50a3,3 0,0 1,6 0v8a3,3 0,0 1,-6 0zM51,42a3,3 0,0 1,6 0v24a3,3 0,0 1,-6 0zM62,48a3,3 0,0 1,6 0v12a3,3 0,0 1,-6 0z" />
     </group>
 </vector>

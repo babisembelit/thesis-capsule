@@ -25,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,14 +34,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
+import com.thesis_capsule.ui.InkButton
 import com.thesis_capsule.wallet.WalletApp
 import com.thesis_capsule.widget.CapsuleWidgetReceiver
 import com.thesis_capsule.widget.WidgetState
@@ -75,27 +79,32 @@ fun SettingsScreen(
         Text("It signs your seals on Solana devnet. Our server pays the fee, so it can be empty.")
         Text("Your capsules are saved on this phone. Disconnecting doesn't hide or delete them.")
         if (address == null) {
-            SeekerConnectButton(onClick = { onConnect(null) })
-            // The same size and shape as the button above, which the library draws.
-            OutlinedButton(
-                onClick = { choices = otherWallets() },
-                modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface),
-            ) { Text("Use another wallet", fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+            // The library's button has a fixed size and loses its last word when the text is very large.
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+                SeekerConnectButton(onClick = { onConnect(null) })
+                // The same size and shape as the button above, which the library draws.
+                OutlinedButton(
+                    onClick = { choices = otherWallets() },
+                    modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
+                ) { Text("Use another wallet", fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+            }
         } else {
             Text(address)
-            OutlinedButton(onClick = onDisconnect) { Text("Disconnect") }
+            InkButton("Disconnect", onClick = onDisconnect)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         HorizontalDivider()
         Text("Home-screen widget", style = MaterialTheme.typography.titleLarge)
         Text("Shows the capsule that opens next. Its price updates about every 2 hours.")
-        OutlinedButton(
+        InkButton(
+            "Add to home screen",
             onClick = { scope.launch { GlanceAppWidgetManager(context).requestPinGlanceAppWidget(CapsuleWidgetReceiver::class.java) } },
-        ) { Text("Add to home screen") }
+        )
         Setting("Show my claim", "Others can see your home screen. Turn this off to hide what you claimed.", showClaim, widget::setShowClaim)
 
         HorizontalDivider()

@@ -2,13 +2,12 @@ package com.thesis_capsule.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,15 +43,15 @@ fun WhenPicker(value: LocalDateTime, onChange: (LocalDateTime) -> Unit, enabled:
     var picking by remember { mutableStateOf(Picking.NOTHING) }
     val now by rememberNow()
 
-    Column(modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { picking = Picking.DATE }, enabled = enabled) { Text(formatDate(value.toMillis())) }
-            OutlinedButton(onClick = { picking = Picking.TIME }, enabled = enabled) { Text("%02d:%02d".format(value.hour, value.minute)) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            InkButton(formatDate(value.toMillis()), onClick = { picking = Picking.DATE }, enabled = enabled)
+            InkButton("%02d:%02d".format(value.hour, value.minute), onClick = { picking = Picking.TIME }, enabled = enabled)
         }
         val tooSoon = value.toMillis() < now + MIN_WAIT_MINUTES * 60_000
         Text(
             if (tooSoon) "Choose a time at least $MIN_WAIT_MINUTES minutes from now" else formatTimeLeft(now, value.toMillis()),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = if (tooSoon) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

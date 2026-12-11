@@ -2,15 +2,12 @@ package com.thesis_capsule.capsule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.thesis_capsule.server.SuggestedClaim
 import com.thesis_capsule.server.Suggestions
+import com.thesis_capsule.ui.InkButton
+import com.thesis_capsule.ui.Letter
+import com.thesis_capsule.ui.WaxButton
 import com.thesis_capsule.ui.formatDate
 import java.time.LocalDate
 
@@ -36,13 +36,15 @@ fun SuggestedClaims(draft: Draft, actions: CapsuleViewModel) {
         draft.isSuggesting -> {
             Text(if (draft.recordingMs != null) "Listening for claims…" else "Looking for claims…")
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            TextButton(onClick = actions::dismissSuggestions) { Text("Cancel") }
+            InkButton("Cancel", onClick = actions::dismissSuggestions)
         }
         draft.suggestions != null -> SuggestionsCard(draft, draft.suggestions, actions)
-        draft.hasReason && !draft.isRecording -> OutlinedButton(
+        draft.hasReason && !draft.isRecording -> InkButton(
+            "Find claims in my $source",
             onClick = { if (actions.mayUseAi.value) actions.suggestClaims() else isAsking = true },
             enabled = draft.progress == null,
-        ) { Text("Find claims in my $source") }
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     if (isAsking) {
@@ -74,57 +76,56 @@ private fun SuggestionsCard(draft: Draft, suggestions: Suggestions, actions: Cap
     val enabled = draft.progress == null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (suggestions.transcript.isEmpty()) {
-                Text("We heard no words. Please record again, or type your reason.")
-            } else {
-                if (draft.recordingMs != null) Text("We heard: “${suggestions.transcript}”", color = muted)
-                if (suggestions.claims.isEmpty() && draft.claims.isEmpty()) {
-                    Text("We found no claim that CoinGecko's numbers can check. You can add one below.")
-                }
+    Letter(spacing = 12.dp) {
+        if (suggestions.transcript.isEmpty()) {
+            Text("We heard no words. Please record again, or type your reason.")
+        } else {
+            if (draft.recordingMs != null) Text("We heard: “${suggestions.transcript}”", color = muted)
+            if (suggestions.claims.isEmpty() && draft.claims.isEmpty()) {
+                Text("We found no claim that CoinGecko's numbers can check. You can add one below.")
             }
-
-            suggestions.claims.forEach { suggestion ->
-                val claim = DraftClaim(suggestion.metric, suggestion.rule, suggestion.amount)
-                val hasNumber = claim.metric.of(draft.numbers) != null
-                Column {
-                    Text(claim.describe(), style = MaterialTheme.typography.titleMedium)
-                    suggestion.quote?.let { Text("You said: “$it”", style = MaterialTheme.typography.bodySmall, color = muted) }
-                    when {
-                        !hasNumber -> Text("CoinGecko has no ${claim.metric.label.lowercase()} for this token.", color = MaterialTheme.colorScheme.error)
-                        claim.isAlreadyMet(draft.numbers) -> Text("This is already true today.", color = MaterialTheme.colorScheme.error)
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        val canAdd = enabled && draft.claims.size < MAX_CLAIMS
-                        if (hasNumber) {
-                            Button(onClick = { actions.decide(suggestion, claim) }, enabled = canAdd) { Text("Add") }
-                            OutlinedButton(onClick = { changing = suggestion }, enabled = canAdd) { Text("Change") }
-                        }
-                        TextButton(onClick = { actions.decide(suggestion, null) }, enabled = enabled) { Text("Skip") }
-                    }
-                }
-            }
-
-            suggestions.date?.let(LocalDate::parse)?.takeIf { it != draft.opensAt.toLocalDate() }?.let { date ->
-                val time = date.atTime(draft.opensAt.toLocalTime())
-                Text("You said ${formatDate(time.toMillis())}. Open the capsule then?")
-                OutlinedButton(onClick = { actions.setOpensAt(time) }, enabled = enabled) { Text("Use this date") }
-            }
-
-            if (suggestions.skipped.isNotEmpty()) {
-                Text(
-                    "CoinGecko's numbers can't check: ${suggestions.skipped.joinToString { "“$it”" }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
-            }
-            TextButton(onClick = actions::dismissSuggestions, enabled = enabled) { Text("Close") }
         }
+
+        suggestions.claims.forEach { suggestion ->
+            val claim = DraftClaim(suggestion.metric, suggestion.rule, suggestion.amount)
+            val hasNumber = claim.metric.of(draft.numbers) != null
+            Column {
+                Text(claim.describe(), style = MaterialTheme.typography.titleMedium)
+                suggestion.quote?.let { Text("You said: “$it”", style = MaterialTheme.typography.bodySmall, color = muted) }
+                when {
+                    !hasNumber -> Text("CoinGecko has no ${claim.metric.label.lowercase()} for this token.", color = MaterialTheme.colorScheme.error)
+                    claim.isAlreadyMet(draft.numbers) -> Text("This is already true today.", color = MaterialTheme.colorScheme.error)
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    val canAdd = enabled && draft.claims.size < MAX_CLAIMS
+                    if (hasNumber) {
+                        WaxButton("Add", onClick = { actions.decide(suggestion, claim) }, enabled = canAdd)
+                        InkButton("Change", onClick = { changing = suggestion }, enabled = canAdd)
+                    }
+                    InkButton("Skip", onClick = { actions.decide(suggestion, null) }, enabled = enabled)
+                }
+            }
+        }
+
+        suggestions.date?.let(LocalDate::parse)?.takeIf { it != draft.opensAt.toLocalDate() }?.let { date ->
+            val time = date.atTime(draft.opensAt.toLocalTime())
+            Text("You said ${formatDate(time.toMillis())}. Open the capsule then?")
+            InkButton("Use this date", onClick = { actions.setOpensAt(time) }, enabled = enabled)
+        }
+
+        if (suggestions.skipped.isNotEmpty()) {
+            Text(
+                "CoinGecko's numbers can't check: ${suggestions.skipped.joinToString { "“$it”" }}",
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+            )
+        }
+        InkButton("Close", onClick = actions::dismissSuggestions, enabled = enabled)
     }
 
     changing?.let { suggestion ->

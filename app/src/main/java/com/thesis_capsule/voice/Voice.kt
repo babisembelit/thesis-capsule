@@ -41,6 +41,13 @@ class VoiceRecorder(private val context: Context) {
         }
     }
 
+    /** How loud the voice was since the last call, from 0 to 1. */
+    fun level(): Float = try {
+        loudness(recorder?.maxAmplitude ?: 0)
+    } catch (_: IllegalStateException) {
+        0f
+    }
+
     /** The length in milliseconds, or null if nothing usable was recorded. */
     fun stop(): Int? {
         val active = recorder ?: return null
@@ -63,6 +70,9 @@ class VoiceRecorder(private val context: Context) {
 
 class VoicePlayer {
     private var player: MediaPlayer? = null
+
+    /** How far the playback is, from 0 to 1. */
+    val progress: Float get() = player?.let { it.currentPosition.toFloat() / it.duration.coerceAtLeast(1) } ?: 0f
 
     /** [onEnd] also runs when the file can't be played. */
     fun play(file: File, onEnd: () -> Unit) {

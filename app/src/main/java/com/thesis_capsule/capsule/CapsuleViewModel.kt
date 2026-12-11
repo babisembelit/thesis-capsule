@@ -2,6 +2,7 @@ package com.thesis_capsule.capsule
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.content.edit
@@ -14,6 +15,7 @@ import com.thesis_capsule.server.Suggestions
 import com.thesis_capsule.server.TokenNumbers
 import com.thesis_capsule.voice.VoicePlayer
 import com.thesis_capsule.voice.VoiceRecorder
+import com.thesis_capsule.voice.readLevels
 import com.thesis_capsule.wallet.WalletApp
 import com.thesis_capsule.wallet.WalletException
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,9 @@ import java.time.ZoneId
 const val MIN_WAIT_MINUTES = 15L
 
 const val MAX_CLAIMS = 5
+
+/** One bar of the recording on the screen. */
+const val LEVEL_STEP_MS = 500
 
 fun LocalDateTime.toMillis(): Long = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -96,6 +101,7 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
     private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private var findingsJob: Job? = null
     private var suggestJob: Job? = null
+    private var levelsJob: Job? = null
 
     val dialogs get() = app.wallet.dialogs
     val address = app.wallet.address.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -159,6 +165,7 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
 
     private fun discardDraft() {
         suggestJob?.cancel()
+        levelsJob?.cancel()
         recorder.release()
         stopPlaying()
         draftRecording.delete()
@@ -222,11 +229,30 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
 
     // Recording
 
+    /** How loud each half second of the current recording is so far, from 0 to 1. */
+    private val _levels = MutableStateFlow<List<Float>>(emptyList())
+    val levels = _levels.asStateFlow()
+
+    private fun followLevels() {
+        levelsJob?.cancel()
+        _levels.value = emptyList()
+        val start = SystemClock.elapsedRealtime()
+        levelsJob = viewModelScope.launch {
+            while (true) {
+                delay(80)
+                val level = recorder.level()
+                val step = (SystemClock.elapsedRealtime() - start) / LEVEL_STEP_MS
+                _levels.update { if (step < it.size) it.dropLast(1) + maxOf(it.last(), level) else it + level }
+            }
+        }
+    }
+
     fun startRecording() {
         stopPlaying()
         dismissSuggestions()
         try {
             recorder.start(draftRecording, onLimit = ::stopRecording)
+            followLevels()
             edit { it.copy(isRecording = true, recordingMs = null, error = null) }
         } catch (e: Exception) {
             Log.w(TAG, "microphone failed", e)
@@ -236,6 +262,7 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
 
     fun stopRecording() {
         if (_draft.value?.isRecording != true) return
+        levelsJob?.cancel()
         val length = recorder.stop()
         edit {
             it.copy(
@@ -394,6 +421,11 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
         _isPlaying.value = true
         player.play(if (id == null) draftRecording else store.audio(id)) { _isPlaying.value = false }
     }
+
+    val playProgress get() = player.progress
+
+    /** The shape of the draft's recording, or that of capsule [id], as [count] steps from 0 to 1. */
+    suspend fun shape(id: String?, count: Int) = readLevels(if (id == null) draftRecording else store.audio(id), count)
 
     fun stopPlaying() {
         player.stop()

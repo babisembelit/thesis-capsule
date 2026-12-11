@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -23,6 +22,7 @@ import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -33,6 +33,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -41,11 +42,18 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.thesis_capsule.MainActivity
+import com.thesis_capsule.R
 import com.thesis_capsule.ThesisCapsuleApp
 import com.thesis_capsule.capsule.Capsule
 import com.thesis_capsule.ui.formatChange
 import com.thesis_capsule.ui.formatPrice
 import com.thesis_capsule.ui.formatTime
+import com.thesis_capsule.ui.theme.InkDark
+import com.thesis_capsule.ui.theme.InkLight
+import com.thesis_capsule.ui.theme.LetterDark
+import com.thesis_capsule.ui.theme.LetterLight
+import com.thesis_capsule.ui.theme.MutedDark
+import com.thesis_capsule.ui.theme.MutedLight
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -73,10 +81,15 @@ class CapsuleWidget : GlanceAppWidget() {
             val capsules by app.store.capsules.collectAsState()
             val showClaim by app.widget.showClaim.collectAsState()
             val price by app.widget.price.collectAsState()
-            GlanceTheme { Content(capsules.orEmpty().nextToOpen(), price, showClaim) }
+            Content(capsules.orEmpty().nextToOpen(), price, showClaim)
         }
     }
 }
+
+// The same colours as in the app, by day and by night.
+private val paper = ColorProvider(LetterLight, LetterDark)
+private val ink = ColorProvider(InkLight, InkDark)
+private val mutedInk = ColorProvider(MutedLight, MutedDark)
 
 @Composable
 private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) {
@@ -85,14 +98,16 @@ private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) 
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(paper)
             .cornerRadius(24.dp)
             .clickable(actionStartActivity(MainActivity.intent(context, capsule?.id)))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (capsule == null) {
-            Line("No sealed capsule", size = 16, bold = true)
+            Image(ImageProvider(R.drawable.ic_seal), contentDescription = null, modifier = GlanceModifier.size(44.dp))
+            Spacer(GlanceModifier.height(8.dp))
+            Line("No sealed capsule", size = 16, serif = true)
             Line("Tap to say why you're buying a token", muted = true)
             return@Column
         }
@@ -103,9 +118,11 @@ private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) 
                 Spacer(GlanceModifier.width(12.dp))
             }
             Column(GlanceModifier.defaultWeight()) {
-                Line(numbers.name, size = 16, bold = true)
+                Line(numbers.name, size = 16, serif = true)
                 Line(opensText(System.currentTimeMillis(), capsule.content.opensAt), muted = true)
             }
+            Spacer(GlanceModifier.width(8.dp))
+            Image(ImageProvider(R.drawable.ic_seal), contentDescription = null, modifier = GlanceModifier.size(44.dp))
         }
         Spacer(GlanceModifier.height(8.dp))
         Line(claimText(capsule, showClaim))
@@ -119,13 +136,14 @@ private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) 
 }
 
 @Composable
-private fun Line(text: String, size: Int = 14, bold: Boolean = false, muted: Boolean = false) = Text(
+private fun Line(text: String, size: Int = 14, serif: Boolean = false, muted: Boolean = false) = Text(
     text,
     maxLines = 1,
     style = TextStyle(
-        color = if (muted) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
+        color = if (muted) mutedInk else ink,
+        fontFamily = if (serif) FontFamily.Serif else null,
         fontSize = size.sp,
-        fontWeight = if (bold) FontWeight.Medium else FontWeight.Normal,
+        fontWeight = if (serif) FontWeight.Bold else FontWeight.Normal,
     ),
 )
 

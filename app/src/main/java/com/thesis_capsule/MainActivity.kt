@@ -17,12 +17,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +48,7 @@ import com.thesis_capsule.capsule.MakeScreen
 import com.thesis_capsule.token.SearchScreen
 import com.thesis_capsule.token.TokenScreen
 import com.thesis_capsule.token.TokenViewModel
+import com.thesis_capsule.ui.InkButton
 import com.thesis_capsule.ui.shortAddress
 import com.thesis_capsule.ui.theme.ThesisCapsuleTheme
 
@@ -122,7 +127,18 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopAppBar(
-                    title = { Text(place.screen.title) },
+                    title = {
+                        val style = MaterialTheme.typography.titleLarge
+                        // The bar has a fixed height, so with large text the title shrinks instead of taking two lines.
+                        Text(
+                            place.screen.title,
+                            style = style,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                    },
                     navigationIcon = {
                         if (place.depth > 1) {
                             IconButton(onClick = ::back) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
@@ -130,9 +146,7 @@ class MainActivity : ComponentActivity() {
                     },
                     actions = {
                         if (place.screen != Screen.Wallet) {
-                            TextButton(onClick = { go(Screen.Wallet) }) {
-                                Text(address?.let(::shortAddress) ?: "Wallet")
-                            }
+                            InkButton(address?.let(::shortAddress) ?: "Wallet", onClick = { go(Screen.Wallet) }, Modifier.padding(end = 12.dp), minHeight = 40.dp)
                         }
                     },
                 )

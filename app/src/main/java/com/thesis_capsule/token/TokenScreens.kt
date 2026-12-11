@@ -10,15 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.thesis_capsule.server.TokenNumbers
 import com.thesis_capsule.server.TokenSummary
+import com.thesis_capsule.ui.InkButton
+import com.thesis_capsule.ui.Letter
+import com.thesis_capsule.ui.WaxButton
 import com.thesis_capsule.ui.formatAmount
 import com.thesis_capsule.ui.formatPrice
 import com.thesis_capsule.ui.formatTime
@@ -63,11 +67,14 @@ fun SearchScreen(
                 state.error != null -> Text(state.error, color = MaterialTheme.colorScheme.error)
                 state.isDone && state.results.isEmpty() -> Text("CoinGecko has no token with that name or address.")
                 else -> LazyColumn {
-                    items(state.results, key = { it.id }) { token -> TokenRow(token, onClick = { onSelect(token) }) }
+                    items(state.results, key = { it.id }) { token ->
+                        TokenRow(token, onClick = { onSelect(token) })
+                        HorizontalDivider()
+                    }
                 }
             }
         }
-        CoinGeckoCredit(Modifier.padding(vertical = 12.dp))
+        CoinGeckoCredit()
     }
 }
 
@@ -108,38 +115,40 @@ fun TokenScreen(state: TokenState, onRetry: () -> Unit, onMake: (TokenNumbers) -
                 state.error != null -> {
                     Text(state.error, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRetry) { Text("Try again") }
+                    InkButton("Try again", onClick = onRetry)
                 }
                 state.numbers == null -> CircularProgressIndicator()
                 else -> Numbers(state.numbers)
             }
         }
         state.numbers?.let { numbers ->
-            Button(onClick = { onMake(numbers) }, modifier = Modifier.fillMaxWidth()) { Text("Make a capsule") }
+            WaxButton("Make a capsule", onClick = { onMake(numbers) }, modifier = Modifier.fillMaxWidth())
         }
-        CoinGeckoCredit(Modifier.padding(vertical = 12.dp))
+        CoinGeckoCredit()
     }
 }
 
 @Composable
 private fun Numbers(numbers: TokenNumbers) {
-    Text(formatPrice(numbers.price), style = MaterialTheme.typography.displaySmall)
-    Text(
-        "Updated ${formatTime(numbers.time)}",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(16.dp))
-    NumberRow("Market cap", numbers.marketCap)
-    NumberRow("Daily volume, 7-day average", numbers.volume7d)
-    NumberRow("Pool size on Solana", numbers.poolUsd)
+    Letter(spacing = 0.dp) {
+        Text(formatPrice(numbers.price), style = MaterialTheme.typography.displaySmall)
+        Text(
+            "Updated ${formatTime(numbers.time)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        NumberRow("Market cap", numbers.marketCap)
+        NumberRow("Daily volume, 7-day average", numbers.volume7d)
+        NumberRow("Pool size on Solana", numbers.poolUsd)
+    }
 }
 
 @Composable
 private fun NumberRow(label: String, value: Double?) {
     HorizontalDivider()
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value?.let(::formatAmount) ?: "No data", style = MaterialTheme.typography.titleMedium)
     }
 }
@@ -159,8 +168,8 @@ fun CoinGeckoCredit(modifier: Modifier = Modifier) {
     val links = LocalUriHandler.current
     Text(
         text = "Data by CoinGecko",
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.clickable { links.openUri("https://www.coingecko.com") },
+        modifier = modifier.clickable { links.openUri("https://www.coingecko.com") }.heightIn(min = 48.dp).wrapContentHeight(),
     )
 }
