@@ -6,9 +6,9 @@ A native Android app for the Solana Seeker. It runs on **Solana devnet**. It doe
 
 | Say why | Seal it | Open it | See it on your home screen |
 |---|---|---|---|
-| <img src="docs/screenshots/1-make.png" width="200" alt="Making a capsule: a voice recording and the opening date"> | <img src="docs/screenshots/2-sealed.png" width="200" alt="A sealed capsule: a red wax seal on an envelope, 29 days left"> | <img src="docs/screenshots/3-opened.png" width="200" alt="The opened sample capsule: one claim right, one claim wrong"> | <img src="docs/screenshots/4-home-or-widget.png" width="200" alt="The widget: days left, the token, the claim and the price change"> |
+| <img src="docs/screenshots/1-make.png" width="200" alt="Making a capsule: a voice recording and the opening date"> | <img src="docs/screenshots/2-sealed.png" width="200" alt="A sealed capsule: a red wax seal on an envelope, 29 days left"> | <img src="docs/screenshots/3-opened.png" width="200" alt="The opened sample capsule: one claim right, one claim wrong"> | <img src="docs/screenshots/4-home-or-widget.png" width="200" alt="The widget: the claim, the price change and a bar with the days left"> |
 
-The screenshots are from an emulator with test capsules. The recording in the first is a computer voice, and the opened capsule is the app's own sample.
+The screenshots are from an emulator with test capsules. The recording in the first is a computer voice, the opened capsule is the app's own sample, and the capsule on the widget has its dates changed to show the bar.
 
 ## What it does
 
