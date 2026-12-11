@@ -107,6 +107,17 @@ npx wrangler deploy --secrets-file .dev.vars
 
 Wrangler prints the server's address. Use it as the release `SERVER_URL` in [`app/build.gradle.kts`](app/build.gradle.kts).
 
+### 4. Build a signed APK (optional)
+
+Make your own signing key once. It is kept in `~/.thesis-capsule`, outside this repo:
+
+```bash
+./app/setup-signing.sh
+./gradlew assembleRelease
+```
+
+The APK is `app/build/outputs/apk/release/app-release.apk`. Without a key, the build still works but the APK is unsigned.
+
 ### Tests
 
 ```bash

@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// The release key, made once by setup-signing.sh and kept outside this repo.
+// Without it, the release APK is built unsigned.
+val signingDir = File(
+    providers.environmentVariable("THESIS_CAPSULE_SIGNING").orNull
+        ?: "${System.getProperty("user.home")}/.thesis-capsule"
+)
+val signingSettings = File(signingDir, "signing.properties")
 
 android {
     namespace = "com.thesis_capsule"
@@ -18,6 +28,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (signingSettings.exists()) {
+            create("release") {
+                val secret = Properties()
+                    .apply { signingSettings.inputStream().use { load(it) } }
+                    .getProperty("password")
+                storeFile = File(signingDir, "release.jks")
+                storePassword = secret
+                keyAlias = "thesis-capsule"
+                keyPassword = secret
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // The local test server, reached over USB with `adb reverse tcp:8787 tcp:8787`.
@@ -25,6 +49,7 @@ android {
         }
         release {
             buildConfigField("String", "SERVER_URL", "\"https://thesis-capsule.weekendwallstreet.workers.dev\"")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
