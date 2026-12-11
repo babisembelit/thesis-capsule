@@ -33,4 +33,31 @@ class WidgetTest {
         assertEquals("Volume goes up +1 more", claimText(sampleCapsule, showClaim = true))
         assertEquals("2 claims sealed", claimText(sampleCapsule, showClaim = false))
     }
+
+    @Test
+    fun `moves the seal one step each day`() {
+        fun passed(now: String, opens: String = "2027-01-09T09:00:00Z") = timePassed(at("2026-12-10T22:00:00Z"), at(now), at(opens), ZoneOffset.UTC)
+        assertEquals(0f, passed("2026-12-10T22:00:00Z"), 0.001f)
+        assertEquals(0.5f, passed("2026-12-25T01:00:00Z"), 0.001f)
+        assertEquals(0.5f, passed("2026-12-25T23:00:00Z"), 0.001f)
+        assertEquals(0.94f, passed("2027-01-09T08:00:00Z"), 0.001f)
+        assertEquals(1f, passed("2027-01-09T09:00:00Z"), 0.001f)
+        assertEquals(0f, passed("2026-12-10T22:30:00Z", opens = "2026-12-10T23:00:00Z"), 0.001f)
+    }
+
+    @Test
+    fun `says what is left under the bar`() {
+        fun labels(now: String) = barLabels(at(now), at("2027-01-09T09:00:00Z"), ZoneOffset.UTC)
+        assertEquals("12 days left" to "9 Jan", labels("2026-12-28T22:00:00Z"))
+        assertEquals("1 day left" to "9 Jan", labels("2027-01-08T22:00:00Z"))
+        assertEquals("Opens today" to "09:00", labels("2027-01-09T08:00:00Z"))
+        assertEquals("Ready to open" to "", labels("2027-01-09T09:00:00Z"))
+    }
+
+    @Test
+    fun `names the day of an older price`() {
+        fun time(now: String) = shortTime(at(now), at("2026-12-11T16:01:00Z"), ZoneOffset.UTC)
+        assertEquals("16:01", time("2026-12-11T23:00:00Z"))
+        assertEquals("11 Dec", time("2026-12-12T01:00:00Z"))
+    }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -34,12 +33,16 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -88,81 +91,119 @@ class CapsuleWidget : GlanceAppWidget() {
 @Composable
 private fun Content(capsule: Capsule?, price: LatestPrice?, showClaim: Boolean) {
     val context = LocalContext.current
-    // Home screens give the same two cells different heights. The text needs its room, so the shape takes the rest.
-    val waves = (LocalSize.current.height - 28.dp - 84.dp * textScale(context)).coerceIn(44.dp, 76.dp)
+    val colors = GlanceTheme.colors
+    val now = System.currentTimeMillis()
+    val isReady = capsule != null && now >= capsule.content.opensAt
+    // Home screens give the same two cells different heights. On a low one, less is shown.
+    val height = LocalSize.current.height
+    val isLow = height < 28.dp + 150.dp * textScale()
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(if (isReady) colors.primaryContainer else colors.widgetBackground)
             .cornerRadius(28.dp)
             .clickable(actionStartActivity(MainActivity.intent(context, capsule?.id)))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = side(), vertical = if (isLow) 10.dp else 14.dp),
     ) {
         if (capsule == null) {
-            Waves(waves, null) {
-                Image(ImageProvider(R.drawable.ic_mic), null, GlanceModifier.size(waves * 0.45f), colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary))
-            }
+            Image(ImageProvider(R.drawable.ic_seal), null, GlanceModifier.size(if (isLow) 36.dp else 48.dp))
             Spacer(GlanceModifier.defaultWeight())
-            Line("No sealed capsule", size = 16, bold = true)
-            Line("Tap to say why you're buying a token", size = 12, muted = true, lines = 2)
+            Line("No sealed capsule", size = if (isLow) 16 else 20, bold = true, lines = 2)
+            Line("Tap to say why you're buying a token", size = 12, color = colors.onSurfaceVariant, lines = 2)
             return@Column
         }
         val numbers = capsule.content.numbers
-        val now = System.currentTimeMillis()
+        val opensAt = capsule.content.opensAt
+        val text = if (isReady) colors.onPrimaryContainer else colors.onSurface
+        val muted = if (isReady) colors.onPrimaryContainer else colors.onSurfaceVariant
+        val latest = price?.takeIf { it.tokenId == numbers.id }
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Waves(waves, opensText(now, capsule.content.opensAt)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val (value, unit) = widgetNumber(now, capsule.content.opensAt)
-                    // In proportion to the shape, so that it fits inside.
-                    Text(value, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, fixedSize(context, waves * if (value.length > 3) 0.21f else 0.34f), FontWeight.Bold))
-                    if (unit.isNotEmpty()) Text(unit, maxLines = 1, style = TextStyle(GlanceTheme.colors.onPrimary, fixedSize(context, waves * 0.16f), FontWeight.Medium))
-                }
-            }
-            Spacer(GlanceModifier.defaultWeight())
             tokenImage(numbers.image)?.let {
-                Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(32.dp).cornerRadius(16.dp))
+                val size = if (isLow) 22.dp else 28.dp
+                Image(ImageProvider(it), contentDescription = null, modifier = GlanceModifier.size(size).cornerRadius(size / 2))
+                Spacer(GlanceModifier.width(8.dp))
+            }
+            Line(numbers.name, size = 16, bold = true, color = text)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        if (isReady) {
+            Line("Were you right?", size = if (isLow) 17 else 21, bold = true, color = text, lines = if (isLow) 1 else 2)
+            Line(claimText(capsule, showClaim), size = 13, color = text)
+        } else {
+            Line(claimText(capsule, showClaim), size = 16, bold = true, color = text, lines = if (isLow) 1 else 2)
+            if (latest != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Line(formatChange(numbers.price, latest.price), size = 14, bold = true, color = text)
+                    Spacer(GlanceModifier.width(4.dp))
+                    Line("price so far", size = 12, color = muted)
+                }
             }
         }
         Spacer(GlanceModifier.defaultWeight())
-        val latest = price?.takeIf { it.tokenId == numbers.id }
+        TimeBar(timePassed(capsule.sealedAt ?: capsule.content.createdAt, now, opensAt), opensText(now, opensAt), isReady)
+        val (left, day) = barLabels(now, opensAt)
         Row(GlanceModifier.fillMaxWidth()) {
-            Line(numbers.name, size = 16, bold = true, modifier = GlanceModifier.defaultWeight())
-            if (latest != null) {
-                Spacer(GlanceModifier.width(6.dp))
-                Line(formatChange(numbers.price, latest.price), size = 16, bold = true)
+            // The same colour as the part of the bar it counts.
+            Line(left, size = 13, bold = true, color = if (isReady) text else colors.primary, modifier = GlanceModifier.defaultWeight())
+            Line(day, size = 13, color = muted)
+        }
+        if (!isLow) Spacer(GlanceModifier.defaultWeight())
+        Line(latest?.let { "Data by CoinGecko, ${shortTime(now, it.time)}" } ?: "Waiting for CoinGecko's price", size = 11, color = muted)
+    }
+}
+
+/** From sealing to opening. The seal is today, and the colour after it is the time left. */
+@Composable
+private fun TimeBar(passed: Float, description: String, isReady: Boolean) {
+    val colors = GlanceTheme.colors
+    val width = LocalSize.current.width - side() * 2
+    val sealAt = (width - SEAL) * passed
+    Box(GlanceModifier.fillMaxWidth().height(SEAL).semantics { contentDescription = description }, contentAlignment = Alignment.CenterStart) {
+        Box(GlanceModifier.fillMaxWidth().height(BAR).cornerRadius(BAR / 2).background(if (isReady) colors.widgetBackground else colors.secondaryContainer)) {}
+        if (!isReady) {
+            Box(GlanceModifier.fillMaxWidth().padding(start = sealAt + SEAL / 2)) {
+                Box(GlanceModifier.fillMaxWidth().height(BAR).cornerRadius(BAR / 2).background(colors.primary)) {}
             }
         }
-        Line(claimText(capsule, showClaim), size = 13)
-        if (latest == null) {
-            Line("Waiting for CoinGecko's price", size = 11, muted = true)
-        } else {
-            Line("Data by CoinGecko", size = 11, muted = true)
-            Line(formatTime(latest.time), size = 11, muted = true)
+        Box(GlanceModifier.padding(start = sealAt)) {
+            Image(ImageProvider(R.drawable.ic_seal), contentDescription = null, modifier = GlanceModifier.size(SEAL))
         }
     }
 }
 
-@Composable
-private fun Waves(size: Dp, description: String?, content: @Composable () -> Unit) = Box(GlanceModifier.size(size), contentAlignment = Alignment.Center) {
-    Image(ImageProvider(R.drawable.ic_waves), description, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
-    content()
-}
+private val SEAL = 32.dp
+private val BAR = 10.dp
 
-/** How much the phone's text size may grow the text. Two cells have no room for more. */
-private fun textScale(context: Context) = context.resources.configuration.fontScale.coerceAtMost(1.15f)
+/** The space left and right of the content. */
+@Composable
+private fun side() = if (LocalSize.current.width < 160.dp) 12.dp else 16.dp
+
+/** How much to grow the text: with the phone's text size, as far as two cells have room for the longest line. */
+@Composable
+private fun textScale(): Float {
+    val room = (LocalSize.current.width - side() * 2) / 128.dp
+    return LocalContext.current.resources.configuration.fontScale.coerceAtMost(minOf(1.15f, room))
+}
 
 /** A text size that stays [size] whatever the phone's text size is. */
 private fun fixedSize(context: Context, size: Dp): TextUnit = with(Density(context)) { size.toSp() }
 
 @Composable
-private fun Line(text: String, size: Int = 14, bold: Boolean = false, muted: Boolean = false, lines: Int = 1, modifier: GlanceModifier = GlanceModifier) = Text(
+private fun Line(
+    text: String,
+    size: Int,
+    bold: Boolean = false,
+    color: ColorProvider = GlanceTheme.colors.onSurface,
+    lines: Int = 1,
+    modifier: GlanceModifier = GlanceModifier,
+) = Text(
     text,
     modifier,
     maxLines = lines,
     style = TextStyle(
-        color = if (muted) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-        fontSize = LocalContext.current.let { fixedSize(it, size.dp * textScale(it)) },
+        color = color,
+        fontSize = fixedSize(LocalContext.current, size.dp * textScale()),
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
     ),
 )
@@ -187,15 +228,33 @@ fun claimText(capsule: Capsule, showClaim: Boolean): String {
     }
 }
 
-/** Whole days for the big number, for the same reason as in [opensText]. */
-fun widgetNumber(now: Long, opensAt: Long, zone: ZoneId = ZoneId.systemDefault()): Pair<String, String> {
-    if (now >= opensAt) return "Ready" to ""
+/** How much of the time between sealing and opening is over, from 0 to 1. Whole days, like the words under the bar. */
+fun timePassed(sealedAt: Long, now: Long, opensAt: Long, zone: ZoneId = ZoneId.systemDefault()): Float {
+    if (now >= opensAt) return 1f
+    val all = daysBetween(sealedAt, opensAt, zone)
+    // A capsule for later today has no whole days to count.
+    if (all <= 0) return 0f
+    return (1 - daysBetween(now, opensAt, zone).toFloat() / all).coerceIn(0f, LAST_DAY)
+}
+
+/** On the last day some colour is still left, because the capsule is not ready yet. */
+private const val LAST_DAY = 0.94f
+
+/** The words under the bar: what is left, and the day or time it opens. */
+fun barLabels(now: Long, opensAt: Long, zone: ZoneId = ZoneId.systemDefault()): Pair<String, String> {
+    if (now >= opensAt) return "Ready to open" to ""
     return when (val days = daysBetween(now, opensAt, zone)) {
-        0L -> "Today" to ""
-        1L -> "1" to "day"
-        else -> "$days" to "days"
+        0L -> "Opens today" to formatTime(opensAt, zone).substringAfter(", ")
+        1L -> "1 day left" to shortDate(opensAt, zone)
+        else -> "$days days left" to shortDate(opensAt, zone)
     }
 }
+
+/** When the price is from: the time today, or the day before that. */
+fun shortTime(now: Long, time: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    if (daysBetween(time, now, zone) == 0L) formatTime(time, zone).substringAfter(", ") else shortDate(time, zone)
+
+private fun shortDate(time: Long, zone: ZoneId) = formatTime(time, zone).substringBeforeLast(' ').substringBeforeLast(' ')
 
 /**
  * The widget may go hours without a redraw, so it counts only whole days and always names the date.
