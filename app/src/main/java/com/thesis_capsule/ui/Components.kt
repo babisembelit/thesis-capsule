@@ -40,13 +40,20 @@ import com.thesis_capsule.ui.theme.capsuleColors
 
 /** The main action of a screen. */
 @Composable
-fun WaxButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null) {
+fun WaxButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    minHeight: Dp = 54.dp,
+) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.capsuleColors.wax, contentColor = Color.White),
-        modifier = modifier.heightIn(min = 54.dp),
+        modifier = modifier.heightIn(min = minHeight),
     ) { ButtonContent(text, icon, MaterialTheme.typography.titleMedium) }
 }
 

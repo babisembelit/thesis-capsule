@@ -104,7 +104,7 @@ private fun SuggestionsCard(draft: Draft, suggestions: Suggestions, actions: Cap
                 ) {
                     val canAdd = enabled && draft.claims.size < MAX_CLAIMS
                     if (hasNumber) {
-                        WaxButton("Add", onClick = { actions.decide(suggestion, claim) }, enabled = canAdd)
+                        WaxButton("Add", onClick = { actions.decide(suggestion, claim) }, enabled = canAdd, minHeight = 48.dp)
                         InkButton("Change", onClick = { changing = suggestion }, enabled = canAdd)
                     }
                     InkButton("Skip", onClick = { actions.decide(suggestion, null) }, enabled = enabled)
