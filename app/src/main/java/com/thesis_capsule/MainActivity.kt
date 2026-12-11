@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                             capsules,
                             sample = sample,
                             draftSymbol = draft?.numbers?.symbol,
-                            onNew = { go(Screen.Search) },
+                            onNew = { tokenModel.setQuery(""); go(Screen.Search) },
                             onContinue = { go(Screen.Make) },
                             onOpen = { go(Screen.Capsule(it)) },
                             modifier = modifier,
