@@ -1,0 +1,12 @@
+[
+  ["I bought because price should be at least thirty percent higher in five weeks.", ["price rises 30"], "+35 days"],
+  ["Price goes above eighty cents by Wednesday.", ["price reaches 0.8"], "wednesday"],
+  ["I think the market cap doubles within a year, maybe sooner.", ["market_cap rises 100"], "any"],
+  ["So the pool is tiny right now, but I expect more than a million dollars in liquidity by the end of February.", ["pool reaches 1000000"], "02-28"],
+  ["Volume will be quiet for a while. I say it drops at least fifteen percent in two weeks.", ["volume falls 15"], "+14 days"],
+  ["It went up forty percent last week and I think it keeps going.", ["price up"], null],
+  ["I'm buying a little. If the price falls ten percent I will sell.", [], "any"],
+  ["Uh, price, I'd say, plus seventy percent. By, um, January tenth.", ["price rises 70"], "01-10"],
+  ["The developers are great and the token is undervalued.", [], null],
+  ["Trading volume above two hundred million, and price up too, in ninety days.", ["volume reaches 200000000", "price up"], "+90 days"]
+]

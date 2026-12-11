@@ -1,0 +1,17 @@
+[
+  ["Okay so I'm buying because I expect the price to be up sixty percent by the end of February.", ["price rises 60"], "02-28"],
+  ["The market cap is small. I think it triples in six months.", ["market_cap rises 200"], "+6 months"],
+  ["Trading volume goes up, simple as that.", ["volume up"], null],
+  ["I think this thing is going to two dollars by March first.", ["price reaches 2"], "03-01"],
+  ["Whales are leaving. Liquidity drops at least twenty percent in ten days.", ["pool falls 20"], "+10 days"],
+  ["I'm hoping for five x. Not tomorrow, but give it four months.", ["price rises 400"], "+4 months"],
+  ["They had a big listing in October, and volume fell after that. I think volume recovers, up at least eighty percent.", ["volume rises 80"], null],
+  ["Market cap above five hundred million and price up a quarter, all by January twentieth.", ["market_cap reaches 500000000", "price rises 25"], "01-20"],
+  ["It's going down. I'm buying just to learn.", ["price down"], null],
+  ["My friend told me to buy it and I trust him.", [], null],
+  ["The number of holders will double by next month.", [], "any"],
+  ["I think the price goes up by Sunday.", ["price up"], "sunday"],
+  ["Price climbs past a dollar fifty before New Year's Eve.", ["price reaches 1.5"], "any"],
+  ["I'm not expecting a lot. Maybe ten percent up in the next two weeks, because the whole market looks strong.", ["price rises 10"], "+14 days"],
+  ["Volume and market cap will both double in half a year.", ["volume rises 100", "market_cap rises 100"], "any"]
+]

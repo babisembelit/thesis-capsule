@@ -1,0 +1,22 @@
+[
+  ["I'm buying this because I think the price doubles by the end of January.", ["price rises 100"], "01-31"],
+  ["Volume has been growing every week, so I expect trading volume to triple in the next two months.", ["volume rises 200"], "+2 months"],
+  ["I think it goes up.", ["price up"], null],
+  ["Market cap hits two billion dollars before the end of March. The team keeps shipping.", ["market_cap reaches 2000000000"], "03-31"],
+  ["Everyone is too excited. Price will drop thirty percent within a month.", ["price falls 30"], "+1 months"],
+  ["My thesis is simple. Price up fifty percent, and the liquidity pool gets bigger.", ["price rises 50", "pool up"], null],
+  ["It reaches one dollar in three weeks.", ["price reaches 1"], "+21 days"],
+  ["Um, so, I bought some because, you know, the chart looks good and, uh, I think it can go up like twenty, no wait, twenty five percent by Christmas.", ["price rises 25"], "12-25"],
+  ["I like the community and the mascot is funny.", [], null],
+  ["They are launching a new app next month, and I think that pushes the market cap up at least forty percent.", ["market_cap rises 40"], null],
+  ["I'm betting on a ten x from here by next summer.", ["price rises 900"], "any"],
+  ["The volume will fall by half, but the price will still go up.", ["volume falls 50", "price up"], null],
+  ["This token did a hundred percent last month. I think it cools off and goes down from here.", ["price down"], null],
+  ["Liquidity should at least double once the new pool opens, say in six weeks.", ["pool rises 100"], "+42 days"],
+  ["I want to see volume above five million dollars a day by February.", ["volume reaches 5000000"], "02-01"],
+  ["It will beat Bitcoin this year.", [], "any"],
+  ["I think price increases fifteen percent by Friday.", ["price rises 15"], "friday"],
+  ["Honestly I have no idea, I'm just buying a little for fun.", [], null],
+  ["Price, market cap and volume all go up over the next ninety days.", ["price up", "market_cap up", "volume up"], "+90 days"],
+  ["It hits ten cents by the fifteenth of January because exchanges will list it.", ["price reaches 0.1"], "01-15"]
+]

@@ -1,0 +1,20 @@
+{
+  "name": "thesis-capsule",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // Our share of a CoinGecko key that another project also uses.
+    "COINGECKO_CALLS_PER_DAY": "200",
+    // Workers AI is free up to 10,000 units a day, and one suggestion uses about 70.
+    "SUGGESTIONS_PER_DAY": "25",
+    "SUGGESTIONS_PER_DAY_TOTAL": "130"
+  },
+  // Speech to text and suggested claims. Always runs on Cloudflare, also in local development.
+  "ai": { "binding": "AI", "remote": true },
+  "durable_objects": { "bindings": [{ "name": "GATEWAY", "class_name": "Gateway" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }]
+  // Secrets, never in this file: RPC_URL (devnet), FEE_PAYER_KEY, COINGECKO_API_KEY and
+  // COINGECKO_PLAN ("demo" or "paid").
+  // Local: run ./setup-local.sh. Deployed: `wrangler secret put <NAME>`.
+  // RPC_URL is a secret because it usually holds an API key. The public devnet URL blocks Workers.
+}
