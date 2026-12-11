@@ -24,7 +24,12 @@ The app includes a sample capsule, so you can see an opening without waiting. It
 
 ## How CoinGecko API is used
 
-CoinGecko is the judge. Its numbers are sealed into the capsule, and later they decide whether each claim was right.
+CoinGecko is the judge. Without its data, a capsule would only be a voice note. It has four roles:
+
+1. **Finding the token** you have a reason for, by name, symbol or Solana address.
+2. **Recording the starting point.** Price, market cap, 7-day average volume and pool size are sealed into the capsule with your reason.
+3. **Deciding who was right.** When a claim is due, CoinGecko's numbers for that time mark it right or wrong.
+4. **Following along.** The widget shows how the price has moved since you sealed.
 
 | Endpoint | Used for |
 |---|---|
@@ -64,6 +69,20 @@ sequenceDiagram
     Server->>Server: checks it, signs as fee payer
     Server->>Solana: sends it
 ```
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Android app | Kotlin, Jetpack Compose and Material 3. Android 8.0 or newer |
+| Wallet | Seeker Connect and Mobile Wallet Adapter |
+| Widget and reminders | Jetpack Glance, WorkManager and AlarmManager |
+| Network and pictures | OkHttp, Kotlin Serialization and Coil |
+| Server | TypeScript on Cloudflare Workers, with a Durable Object for caching and daily limits |
+| Blockchain | Solana devnet, the Memo program and `@solana/kit` |
+| Market data | CoinGecko API |
+| AI, only to suggest claims | Cloudflare Workers AI: Whisper for speech to text, and Llama 3.3 70B to find claims |
+| Tests | JUnit and Vitest |
 
 ## Your data
 
