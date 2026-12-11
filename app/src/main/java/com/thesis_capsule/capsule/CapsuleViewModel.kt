@@ -60,7 +60,7 @@ data class Draft(
     val note: String = "",
     val recordingMs: Int? = null,
     val isRecording: Boolean = false,
-    val opensAt: LocalDateTime = LocalDate.now().plusDays(30).atTime(9, 0),
+    val opensAt: LocalDateTime = LocalDate.now().plusDays(1).atTime(9, 0),
     /** All checked when the capsule opens. */
     val claims: List<DraftClaim> = emptyList(),
     val isSuggesting: Boolean = false,
