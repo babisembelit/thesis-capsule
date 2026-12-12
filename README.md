@@ -4,6 +4,8 @@ Say why you're buying a token, seal it with your wallet, and let CoinGecko's dat
 
 A native Android app for the Solana Seeker. It runs on **Solana devnet**. It does not buy or sell anything and gives no advice.
 
+**[Download the APK](https://github.com/babisembelit/thesis-capsule/releases/latest)** for Android 8 or newer. You also need a Solana wallet app with Mobile Wallet Adapter, such as Seeker Wallet, Jupiter or Solflare. Our server pays the devnet fee, so you need no SOL.
+
 | Say why | Seal it | Open it | See it on your home screen |
 |---|---|---|---|
 | <img src="docs/screenshots/1-make.png" width="200" alt="Making a capsule: a voice recording and the opening date"> | <img src="docs/screenshots/2-sealed.png" width="200" alt="A sealed capsule: a red wax seal on an envelope, 29 days left"> | <img src="docs/screenshots/3-opened.png" width="200" alt="The opened sample capsule: one claim right, one claim wrong"> | <img src="docs/screenshots/4-home-or-widget.png" width="200" alt="The widget: the claim, the price change and a bar with the days left"> |
