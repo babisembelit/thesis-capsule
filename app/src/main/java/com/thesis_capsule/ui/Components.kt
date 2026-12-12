@@ -50,7 +50,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -152,8 +156,11 @@ fun pressShape(touches: MutableInteractionSource, round: Dp, pressed: Dp): Shape
 
 /** The name of a group of rows. */
 @Composable
-fun GroupTitle(text: String, modifier: Modifier = Modifier) = Text(
-    text,
+fun GroupTitle(text: String, modifier: Modifier = Modifier, count: Int? = null) = Text(
+    if (count == null) AnnotatedString(text) else buildAnnotatedString {
+        append(text)
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Normal)) { append("  $count") }
+    },
     style = MaterialTheme.typography.titleMedium,
     color = MaterialTheme.colorScheme.primary,
     modifier = modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },

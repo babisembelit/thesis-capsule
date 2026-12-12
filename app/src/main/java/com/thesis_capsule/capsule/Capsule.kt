@@ -94,6 +94,50 @@ fun List<Capsule>.record(): Record {
     return Record(right, wrong, opened.sumOf { it.content.claims.size } - right - wrong)
 }
 
+/** When the last claim is due. */
+val Capsule.lastDueAt get() = content.claims.maxOf { it.dueAt }
+
+/**
+ * Open, and nothing left to wait for: every claim has its mark, or is past due and settled. A claim
+ * that is past due without a mark by then had no CoinGecko number, so it can't be checked.
+ * A capsule opened early stays out of the archive until its claims are due.
+ */
+fun Capsule.isFinished(now: Long): Boolean = isOpen &&
+    content.claims.indices.all { results[it] != null || now >= content.claims[it].dueAt + SETTLING_MS }
+
+/** The day a finished capsule ended: when its last claim was due, or when it was opened, if later. */
+val Capsule.finishedAt get() = maxOf(lastDueAt, openedAt ?: 0L)
+
+enum class Outcome { RIGHT, WRONG, MIXED, CANT_CHECK }
+
+/** How a finished capsule ended, and its counts. Claims without a mark are the ones that can't be checked. */
+data class Ending(val right: Int, val wrong: Int, val unchecked: Int) {
+    val outcome get() = when {
+        right > 0 && wrong > 0 -> Outcome.MIXED
+        right > 0 -> Outcome.RIGHT
+        wrong > 0 -> Outcome.WRONG
+        else -> Outcome.CANT_CHECK
+    }
+}
+
+fun Capsule.ending(): Ending {
+    val marks = results.values.map { it.mark }
+    val right = marks.count { it == Mark.RIGHT }
+    val wrong = marks.count { it == Mark.WRONG }
+    return Ending(right, wrong, content.claims.size - right - wrong)
+}
+
+/** The home page's groups. Waiting soonest first, finished newest first. The sample is in neither. */
+data class Groups(val waiting: List<Capsule>, val finished: List<Capsule>)
+
+fun List<Capsule>.groups(now: Long): Groups {
+    val (finished, waiting) = filter { !it.isSample }.partition { it.isFinished(now) }
+    return Groups(
+        waiting.sortedBy { if (it.isOpen) it.lastDueAt else it.content.opensAt },
+        finished.sortedByDescending { it.finishedAt },
+    )
+}
+
 const val MEMO_PREFIX = "thesis-capsule:v1:"
 
 fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()

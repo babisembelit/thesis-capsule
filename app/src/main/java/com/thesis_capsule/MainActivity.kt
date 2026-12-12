@@ -42,10 +42,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
+import com.thesis_capsule.capsule.ArchiveScreen
 import com.thesis_capsule.capsule.CapsuleScreen
 import com.thesis_capsule.capsule.CapsuleViewModel
 import com.thesis_capsule.capsule.HomeScreen
 import com.thesis_capsule.capsule.MakeScreen
+import com.thesis_capsule.capsule.WaitingScreen
 import com.thesis_capsule.token.SearchScreen
 import com.thesis_capsule.token.TokenScreen
 import com.thesis_capsule.token.TokenViewModel
@@ -61,6 +63,8 @@ private sealed interface Screen {
     data object Token : Screen { override val title = "Today's numbers" }
     data object Make : Screen { override val title = "New capsule" }
     data object Wallet : Screen { override val title = "Wallet and settings" }
+    data object Waiting : Screen { override val title = "Waiting" }
+    data object Archive : Screen { override val title = "Archive" }
     data class Capsule(val id: String) : Screen { override val title = "Capsule" }
 }
 
@@ -178,8 +182,12 @@ class MainActivity : ComponentActivity() {
                             onNew = { tokenModel.setQuery(""); go(Screen.Search) },
                             onContinue = { go(Screen.Make) },
                             onOpen = { go(Screen.Capsule(it)) },
+                            onSeeWaiting = { go(Screen.Waiting) },
+                            onSeeArchive = { go(Screen.Archive) },
                             modifier = modifier,
                         )
+                        Screen.Waiting -> WaitingScreen(capsules.orEmpty(), onOpen = { go(Screen.Capsule(it)) }, modifier)
+                        Screen.Archive -> ArchiveScreen(capsules.orEmpty(), onOpen = { go(Screen.Capsule(it)) }, modifier)
                         Screen.Search -> {
                             val search by tokenModel.search.collectAsStateWithLifecycle()
                             SearchScreen(search, tokenModel::setQuery, onSelect = { tokenModel.select(it); go(Screen.Token) }, modifier)

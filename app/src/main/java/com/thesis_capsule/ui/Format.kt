@@ -74,6 +74,18 @@ fun timeLeftParts(now: Long, time: Long, zone: ZoneId = ZoneId.systemDefault()):
     }
 }
 
+private val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.US)
+
+/** A day without the year, such as "9 Dec". */
+fun formatDay(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    dayFormat.format(Instant.ofEpochMilli(millis).atZone(zone))
+
+private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+
+/** A month, such as "December 2026". */
+fun formatMonth(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    monthFormat.format(Instant.ofEpochMilli(millis).atZone(zone))
+
 private val timeFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.US)
 
 fun formatTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =

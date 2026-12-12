@@ -7,6 +7,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import com.thesis_capsule.ui.formatDay
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -113,12 +119,15 @@ fun HomeScreen(
     onNew: () -> Unit,
     onContinue: () -> Unit,
     onOpen: (String) -> Unit,
+    onSeeWaiting: () -> Unit,
+    onSeeArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val now by rememberNow()
-    val (opened, sealed) = capsules.orEmpty().partition { it.isOpen }
-    val next = sealed.nextToOpen()
-    val later = sealed.filter { it != next }
+    val groups = capsules.orEmpty().groups(now)
+    val next = groups.waiting.nextToOpen()
+    val waiting = groups.waiting.filter { it != next }
+    val finished = groups.finished
     Box(modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FloatingSpace)) {
             if (capsules?.isEmpty() == true) {
@@ -136,10 +145,15 @@ fun HomeScreen(
                     SoftButton("Finish your $it capsule", onClick = onContinue, minHeight = 56.dp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 }
             }
-            if (later.isNotEmpty()) item { GroupTitle("Sealed") }
-            itemsIndexed(later, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, later.size, onClick = { onOpen(it.id) }) }
-            if (opened.isNotEmpty()) item { GroupTitle("Archive"); RecordText(opened.record()) }
-            itemsIndexed(opened, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, opened.size, onClick = { onOpen(it.id) }) }
+            // A long list stays short here: the rest is a tap away.
+            val someWaiting = waiting.take(HOME_WAITING)
+            if (waiting.isNotEmpty()) item(key = "waiting") { GroupTitle("Waiting", count = waiting.size) }
+            itemsIndexed(someWaiting, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, someWaiting.size, onClick = { onOpen(it.id) }) }
+            if (waiting.size > HOME_WAITING) item(key = "all waiting") { SeeAll("See all ${groups.waiting.size} waiting", onSeeWaiting) } // Counts the one in the big card too.
+            val someFinished = finished.take(HOME_FINISHED)
+            if (finished.isNotEmpty()) item(key = "archive") { Column { GroupTitle("Archive", count = finished.size); RecordText(finished.record(), finished.size) } }
+            itemsIndexed(someFinished, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, someFinished.size, onClick = { onOpen(it.id) }) }
+            if (finished.size > HOME_FINISHED) item(key = "all finished") { SeeAll("See all ${finished.size} in the archive", onSeeArchive) }
             if (capsules != null) {
                 item(key = sample.id) {
                     Column {
@@ -166,9 +180,16 @@ fun HomeScreen(
     }
 }
 
-/** How often the claims in opened capsules came true. */
+private const val HOME_WAITING = 5
+private const val HOME_FINISHED = 3
+
 @Composable
-private fun RecordText(record: Record) {
+internal fun SeeAll(text: String, onClick: () -> Unit) =
+    SoftButton(text, onClick = onClick, minHeight = 48.dp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+
+/** How often the claims in finished capsules came true. */
+@Composable
+internal fun RecordText(record: Record, capsules: Int) {
     Row(
         Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -180,9 +201,11 @@ private fun RecordText(record: Record) {
                 if (record.marked == 0) "None of your claims is marked yet." else "${record.right} of ${record.marked} claims came true",
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (record.marked > 0 && record.unmarked > 0) {
-                Text("${record.unmarked} not marked yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                "In $capsules finished ${if (capsules == 1) "capsule" else "capsules"}" +
+                    if (record.unmarked > 0) ", ${record.unmarked} can't be checked" else "",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -213,43 +236,104 @@ private fun NextCapsule(capsule: Capsule, now: Long, onClick: () -> Unit) {
     }
 }
 
+/** A capsule in a list: the time left while it waits, how it ended once it's finished. */
 @Composable
-private fun CapsuleRow(capsule: Capsule, now: Long, index: Int, count: Int, onClick: () -> Unit) {
+internal fun CapsuleRow(capsule: Capsule, now: Long, index: Int, count: Int, onClick: () -> Unit) {
     val isReady = !capsule.isOpen && now >= capsule.content.opensAt
+    val ending = capsule.takeIf { it.isFinished(now) }?.ending()
     GroupRow(index, count, onClick = onClick) {
         TokenImage(capsule.content.numbers.image, 44.dp)
         Column(Modifier.weight(1f)) {
             Text(capsule.content.numbers.name, style = MaterialTheme.typography.titleMedium)
             Text(capsule.claimText(), style = MaterialTheme.typography.bodyMedium)
-            val marks = capsule.results.values.groupingBy { it.mark }.eachCount()
-            if (capsule.isOpen && marks.isNotEmpty()) {
-                Text(
-                    listOf(Mark.RIGHT, Mark.WRONG).mapNotNull { mark -> marks[mark]?.let { "$it ${mark.label.lowercase()}" } }.joinToString(),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            ending?.text(capsule.content.claims.size)?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
             Text(
-                capsule.statusText(now),
+                if (ending != null && !capsule.isSample) capsule.finishedText(ending) else capsule.statusText(now),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isReady) FontWeight.SemiBold else null,
                 color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val marks = capsule.results.values.map { it.mark }
         when {
-            !capsule.isOpen -> {
-                val (value, unit) = timeLeftParts(now, capsule.content.opensAt)
-                BigNumber(value, unit, 60.dp, color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer)
+            ending != null -> ResultIcon(ending)
+            // Opened early: what's left to wait for is the claims.
+            capsule.isOpen -> TimeBadge(timeLeftParts(now, capsule.lastDueAt), 60.dp, MaterialTheme.colorScheme.secondaryContainer)
+            else -> TimeBadge(
+                timeLeftParts(now, capsule.content.opensAt),
+                60.dp,
+                if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimeBadge(parts: Pair<String, String>, size: androidx.compose.ui.unit.Dp, color: androidx.compose.ui.graphics.Color) =
+    BigNumber(parts.first, parts.second, size, color = color)
+
+/** The words beside the icon. Only a mixed or unchecked ending needs them; one claim says it all. */
+private fun Ending.text(claims: Int): String? = when (outcome) {
+    Outcome.MIXED -> "$right right, $wrong wrong"
+    Outcome.CANT_CHECK -> "Can't be checked"
+    Outcome.RIGHT -> if (claims > 1 && unchecked == 0) "All $right right" else null
+    Outcome.WRONG -> if (claims > 1 && unchecked == 0) "All $wrong wrong" else null
+}
+
+private fun Capsule.finishedText(ending: Ending) = "Finished ${formatDay(finishedAt)}" +
+    if (ending.unchecked > 0 && ending.outcome != Outcome.CANT_CHECK) " · ${ending.unchecked} can't be checked" else ""
+
+/**
+ * How a finished capsule ended: a check when every marked claim came true, a cross when none did, a
+ * circle split green and red with "2/3" on it when it's mixed, and a grey dash when nothing could be checked.
+ */
+@Composable
+internal fun ResultIcon(ending: Ending, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    val described = Modifier.clearAndSetSemantics {
+        contentDescription = when (ending.outcome) {
+            Outcome.RIGHT -> "Came true"
+            Outcome.WRONG -> "Didn't come true"
+            Outcome.MIXED -> "${ending.right} of ${ending.right + ending.wrong} came true"
+            Outcome.CANT_CHECK -> "Can't be checked"
+        }
+    }
+    when (ending.outcome) {
+        Outcome.RIGHT -> Box(described) { MarkIcon(isRight = true, size = size) }
+        Outcome.WRONG -> Box(described) { MarkIcon(isRight = false, size = size) }
+        Outcome.MIXED -> {
+            val green = MaterialTheme.rightColors.content
+            val red = MaterialTheme.colorScheme.onErrorContainer
+            val share = ending.right.toFloat() / (ending.right + ending.wrong)
+            Box(described.size(size).drawBehind {
+                drawCircle(red)
+                drawArc(green, startAngle = -90f, sweepAngle = 360f * share, useCenter = true)
+            }, contentAlignment = Alignment.Center) {
+                Text(
+                    "${ending.right}/${ending.right + ending.wrong}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.surface,
+                )
             }
-            // One sign is clear only when every claim ended the same way.
-            marks.isNotEmpty() && marks.all { it == Mark.RIGHT } -> MarkIcon(isRight = true)
-            marks.isNotEmpty() && marks.all { it == Mark.WRONG } -> MarkIcon(isRight = false)
+        }
+        Outcome.CANT_CHECK -> {
+            val dash = MaterialTheme.colorScheme.onSurfaceVariant
+            Box(described.size(size).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape).drawBehind {
+                val width = this.size.width * 0.32f
+                val height = this.size.height * 0.08f
+                drawRoundRect(
+                    dash,
+                    topLeft = Offset((this.size.width - width) / 2, (this.size.height - height) / 2),
+                    size = Size(width, height),
+                    cornerRadius = CornerRadius(height / 2),
+                )
+            })
         }
     }
 }
 
 private fun Capsule.statusText(now: Long): String = when {
     isSample -> if (isOpen) "Sample, opened" else "Sample, ready to open"
+    openedEarly && now < lastDueAt -> "Opened early · Claims due ${formatDay(lastDueAt)}"
     openedEarly -> "Opened early, ${formatTime(openedAt!!)}"
     isOpen -> "Opened ${formatTime(openedAt!!)}"
     now >= content.opensAt -> "Ready to open"
