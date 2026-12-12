@@ -117,6 +117,14 @@ fun SettingsScreen(
 
         GroupTitle("AI")
         Setting(0, 1, "Find claims with AI", "Sends a recording or note to our server only when you ask for claims. No copy is kept.", mayUseAi, onMayUseAi)
+
+        // Which build this is, so a bug report can name it.
+        Text(
+            "Thesis Capsule ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})" + if (BuildConfig.DEBUG) ", test build" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 32.dp),
+        )
     }
 }
 
