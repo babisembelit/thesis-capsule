@@ -120,6 +120,12 @@ class Server(
     private val base: HttpUrl by lazy { baseUrl.toHttpUrl() }
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * The server answers a read in about a second. On a phone, a request now and then gets stuck on the
+     * way, so the first try gives up early and a second one goes out on a fresh connection.
+     */
+    private val quickHttp by lazy { http.newBuilder().connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(5)).build() }
+
     /** AI can take longer than the usual 10 seconds. */
     private val patientHttp by lazy { http.newBuilder().readTimeout(Duration.ofSeconds(45)).build() }
 
@@ -176,17 +182,18 @@ class Server(
         val request = Request.Builder().url(url)
             .apply { body?.let { post(it.toRequestBody("application/json".toMediaType())) } }
             .build()
+        val started = System.currentTimeMillis()
         val response = try {
-            connecting { http.newCall(request).execute() }
+            connecting { (if (body == null && http === this@Server.http) quickHttp else http).newCall(request).execute() }
         } catch (e: IOException) {
-            Log.w(TAG, "Request failed: ${e.javaClass.simpleName} ${e.message}")
+            Log.w(TAG, "Request failed after ${System.currentTimeMillis() - started} ms: ${url.encodedPath} ${e.javaClass.simpleName} ${e.message}")
             if (body != null) throw ServerException("Can't reach the server. Check your connection.").initCause(e)
             // Reading is safe to repeat. The connection used may have been dead, so start with fresh ones.
             http.connectionPool.evictAll()
             try {
                 connecting { http.newCall(request).execute() }
             } catch (e: IOException) {
-                Log.w(TAG, "Request failed again: ${e.javaClass.simpleName} ${e.message}")
+                Log.w(TAG, "Request failed again: ${url.encodedPath} ${e.javaClass.simpleName} ${e.message}")
                 throw ServerException("Can't reach the server. Check your connection.").initCause(e)
             }
         }
