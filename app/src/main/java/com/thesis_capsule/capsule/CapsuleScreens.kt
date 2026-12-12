@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -146,6 +147,10 @@ fun HomeScreen(
                         CapsuleRow(sample, now, 0, 1, onClick = { onOpen(sample.id) })
                     }
                 }
+            }
+            // The token pictures, numbers and marks above come from CoinGecko.
+            if (capsules != null) {
+                item(key = "credit") { CoinGeckoCredit(Modifier.fillMaxWidth().padding(top = 8.dp).wrapContentWidth(Alignment.CenterHorizontally)) }
             }
         }
         ExtendedFloatingActionButton(
