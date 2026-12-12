@@ -146,9 +146,9 @@ fun PointsScreen(score: Score, modifier: Modifier = Modifier) {
         }
 
         score.next?.let { next ->
-            GroupTitle("Next: ${next.label}")
-            GroupRow(0, 1) {
+            GroupRow(0, 1, modifier = Modifier.padding(top = 20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Next: ${next.label}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Bar(score)
                     Text("${score.pointsToNext!!.grouped()} points to go.")
                     score.needsText(next)?.let { Text(it, color = muted) }
