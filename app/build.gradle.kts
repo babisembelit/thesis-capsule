@@ -84,6 +84,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.mobile.wallet.adapter.clientlib)
+    implementation(libs.mobile.wallet.adapter.common)
     implementation(libs.multimult)
     implementation(libs.okhttp)
     implementation(libs.seeker.connect)

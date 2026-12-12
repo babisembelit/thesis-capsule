@@ -11,6 +11,8 @@ junitVersion = "1.3.0"
 kotlin = "2.4.10"
 kotlinxSerialization = "1.13.0"
 lifecycle = "2.11.0"
+# Seeker Connect brings 2.1.1, which can lock up when the wallet and the app close at the same time.
+mobileWalletAdapter = "2.2.1"
 multimult = "0.2.6"
 okhttp = "5.5.1"
 seekerConnect = "0.2.0"
@@ -40,6 +42,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 multimult = { group = "io.github.funkatronics", name = "multimult", version.ref = "multimult" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+mobile-wallet-adapter-clientlib = { group = "com.solanamobile", name = "mobile-wallet-adapter-clientlib", version.ref = "mobileWalletAdapter" }
+mobile-wallet-adapter-common = { group = "com.solanamobile", name = "mobile-wallet-adapter-common", version.ref = "mobileWalletAdapter" }
 seeker-connect = { group = "com.solanamobile", name = "seeker-connect", version.ref = "seekerConnect" }
 seeker-connect-compose = { group = "com.solanamobile", name = "seeker-connect-compose", version.ref = "seekerConnect" }
 
