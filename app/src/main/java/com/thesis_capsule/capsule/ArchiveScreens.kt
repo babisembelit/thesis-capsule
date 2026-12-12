@@ -44,7 +44,7 @@ fun WaitingScreen(capsules: List<Capsule>, onOpen: (String) -> Unit, modifier: M
 
 /** Every finished capsule, newest first and by month, with a filter for how they ended. */
 @Composable
-fun ArchiveScreen(capsules: List<Capsule>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ArchiveScreen(capsules: List<Capsule>, onOpen: (String) -> Unit, onPoints: () -> Unit, modifier: Modifier = Modifier) {
     val now by rememberNow()
     val finished = capsules.groups(now).finished
     val outcomes = finished.associate { it.id to it.ending().outcome }
@@ -52,7 +52,7 @@ fun ArchiveScreen(capsules: List<Capsule>, onOpen: (String) -> Unit, modifier: M
     val shown = finished.filter { filter == null || outcomes[it.id] == filter }
     val months = shown.groupBy { formatMonth(it.finishedAt) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
-        item(key = "record") { RecordText(finished.record(), finished.size) }
+        item(key = "score") { ScoreCard(capsules.score(), onClick = onPoints, modifier = Modifier.padding(bottom = 12.dp)) }
         item(key = "filters") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Filter("All ${finished.size}", filter == null) { filter = null }

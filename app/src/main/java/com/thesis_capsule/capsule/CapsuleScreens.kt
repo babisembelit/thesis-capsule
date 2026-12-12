@@ -81,6 +81,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.app.NotificationManagerCompat
@@ -151,7 +152,7 @@ fun HomeScreen(
             itemsIndexed(someWaiting, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, someWaiting.size, onClick = { onOpen(it.id) }) }
             if (waiting.size > HOME_WAITING) item(key = "all waiting") { SeeAll("See all ${groups.waiting.size} waiting", onSeeWaiting) } // Counts the one in the big card too.
             val someFinished = finished.take(HOME_FINISHED)
-            if (finished.isNotEmpty()) item(key = "archive") { Column { GroupTitle("Archive", count = finished.size); RecordText(finished.record(), finished.size) } }
+            if (finished.isNotEmpty()) item(key = "archive") { Column { GroupTitle("Archive", count = finished.size); ScoreColumns(capsules.orEmpty().score()) } }
             itemsIndexed(someFinished, key = { _, it -> it.id }) { i, it -> CapsuleRow(it, now, i, someFinished.size, onClick = { onOpen(it.id) }) }
             if (finished.size > HOME_FINISHED) item(key = "all finished") { SeeAll("See all ${finished.size} in the archive", onSeeArchive) }
             if (capsules != null) {
@@ -186,29 +187,6 @@ private const val HOME_FINISHED = 3
 @Composable
 internal fun SeeAll(text: String, onClick: () -> Unit) =
     SoftButton(text, onClick = onClick, minHeight = 48.dp, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-
-/** How often the claims in finished capsules came true. */
-@Composable
-internal fun RecordText(record: Record, capsules: Int) {
-    Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (record.marked > 0) Text("${(100.0 * record.right / record.marked).roundToInt()}%", style = MaterialTheme.typography.displayMedium)
-        Column {
-            Text(
-                if (record.marked == 0) "None of your claims is marked yet." else "${record.right} of ${record.marked} claims came true",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                "In $capsules finished ${if (capsules == 1) "capsule" else "capsules"}" +
-                    if (record.unmarked > 0) ", ${record.unmarked} can't be checked" else "",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 private fun Capsule.claimText() = content.claims.first().describe() + (content.claims.size - 1).let { if (it > 0) " +$it more" else "" }
 
@@ -245,14 +223,17 @@ internal fun CapsuleRow(capsule: Capsule, now: Long, index: Int, count: Int, onC
         TokenImage(capsule.content.numbers.image, 44.dp)
         Column(Modifier.weight(1f)) {
             Text(capsule.content.numbers.name, style = MaterialTheme.typography.titleMedium)
-            Text(capsule.claimText(), style = MaterialTheme.typography.bodyMedium)
-            ending?.text(capsule.content.claims.size)?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
-            Text(
-                if (ending != null && !capsule.isSample) capsule.finishedText(ending) else capsule.statusText(now),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isReady) FontWeight.SemiBold else null,
-                color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(capsule.claimText(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A finished row is two lines: the icon tells how it ended, and the Archive's months give the date.
+            if (ending?.outcome == Outcome.CANT_CHECK) Text("Can't be checked", style = MaterialTheme.typography.labelLarge)
+            if (ending == null || capsule.isSample) {
+                Text(
+                    capsule.statusText(now),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isReady) FontWeight.SemiBold else null,
+                    color = if (isReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         when {
             ending != null -> ResultIcon(ending)
@@ -270,17 +251,6 @@ internal fun CapsuleRow(capsule: Capsule, now: Long, index: Int, count: Int, onC
 @Composable
 private fun TimeBadge(parts: Pair<String, String>, size: androidx.compose.ui.unit.Dp, color: androidx.compose.ui.graphics.Color) =
     BigNumber(parts.first, parts.second, size, color = color)
-
-/** The words beside the icon. Only a mixed or unchecked ending needs them; one claim says it all. */
-private fun Ending.text(claims: Int): String? = when (outcome) {
-    Outcome.MIXED -> "$right right, $wrong wrong"
-    Outcome.CANT_CHECK -> "Can't be checked"
-    Outcome.RIGHT -> if (claims > 1 && unchecked == 0) "All $right right" else null
-    Outcome.WRONG -> if (claims > 1 && unchecked == 0) "All $wrong wrong" else null
-}
-
-private fun Capsule.finishedText(ending: Ending) = "Finished ${formatDay(finishedAt)}" +
-    if (ending.unchecked > 0 && ending.outcome != Outcome.CANT_CHECK) " · ${ending.unchecked} can't be checked" else ""
 
 /**
  * How a finished capsule ended: a check when every marked claim came true, a cross when none did, a
@@ -608,6 +578,16 @@ private fun OpenCapsule(capsule: Capsule, findings: Findings, isPlaying: Boolean
                 )
             }
         }
+    }
+
+    // What this capsule did to the score, before the score's floor at 0.
+    if (!capsule.isSample && capsule.hasMarks) {
+        Text(
+            formatPoints(capsule.points()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+        )
     }
 
     GroupTitle("Then and now")

@@ -55,6 +55,12 @@ data class DraftClaim(val metric: Metric, val rule: Rule, val amount: Double?) {
     fun isAlreadyMet(numbers: TokenNumbers) = rule == Rule.REACHES && (metric.of(numbers) ?: 0.0) >= amount!!
 }
 
+/** The claim already in [Draft.claims] that says the opposite of [claim], if any. */
+fun Draft.opposite(claim: DraftClaim) = claims.find { it.metric == claim.metric && opposes(it.rule, claim.rule) }
+
+private fun oppositeError(other: DraftClaim) =
+    "This capsule already says \"${other.describe()}\", so it can't also say the opposite."
+
 data class Draft(
     val numbers: TokenNumbers,
     val note: String = "",
@@ -181,7 +187,9 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
 
     fun setOpensAt(time: LocalDateTime) = edit { it.copy(opensAt = time, error = null) }
 
-    fun addClaim(claim: DraftClaim) = edit { it.copy(claims = it.claims + claim, error = null) }
+    fun addClaim(claim: DraftClaim) = edit {
+        it.opposite(claim)?.let { other -> it.copy(error = oppositeError(other)) } ?: it.copy(claims = it.claims + claim, error = null)
+    }
     fun removeClaim(index: Int) = edit { it.copy(claims = it.claims.filterIndexed { i, _ -> i != index }) }
 
     // Suggested claims
@@ -220,10 +228,11 @@ class CapsuleViewModel(application: Application) : AndroidViewModel(application)
 
     /** Takes [suggestion] off the list, and adds [claim] if the user approved one. */
     fun decide(suggestion: SuggestedClaim, claim: DraftClaim?) = edit {
+        val other = claim?.let(it::opposite)
         it.copy(
-            claims = if (claim == null || claim in it.claims) it.claims else it.claims + claim,
+            claims = if (claim == null || claim in it.claims || other != null) it.claims else it.claims + claim,
             suggestions = it.suggestions?.copy(claims = it.suggestions.claims - suggestion),
-            error = null,
+            error = other?.let(::oppositeError),
         )
     }
 

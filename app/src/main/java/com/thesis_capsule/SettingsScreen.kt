@@ -1,5 +1,7 @@
 package com.thesis_capsule
 
+import com.thesis_capsule.capsule.PointsRow
+import com.thesis_capsule.capsule.Score
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -62,6 +64,8 @@ fun SettingsScreen(
     mayUseAi: Boolean,
     onMayUseAi: (Boolean) -> Unit,
     widget: WidgetState,
+    score: Score,
+    onPoints: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -75,6 +79,9 @@ fun SettingsScreen(
 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        GroupTitle("Points and title")
+        PointsRow(score, onClick = onPoints)
+
         GroupTitle("Wallet")
         GroupRow(0, 1) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

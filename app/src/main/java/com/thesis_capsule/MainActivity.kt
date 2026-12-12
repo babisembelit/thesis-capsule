@@ -47,6 +47,8 @@ import com.thesis_capsule.capsule.CapsuleScreen
 import com.thesis_capsule.capsule.CapsuleViewModel
 import com.thesis_capsule.capsule.HomeScreen
 import com.thesis_capsule.capsule.MakeScreen
+import com.thesis_capsule.capsule.PointsScreen
+import com.thesis_capsule.capsule.score
 import com.thesis_capsule.capsule.WaitingScreen
 import com.thesis_capsule.token.SearchScreen
 import com.thesis_capsule.token.TokenScreen
@@ -65,6 +67,7 @@ private sealed interface Screen {
     data object Wallet : Screen { override val title = "Wallet and settings" }
     data object Waiting : Screen { override val title = "Waiting" }
     data object Archive : Screen { override val title = "Archive" }
+    data object Points : Screen { override val title = "Points and title" }
     data class Capsule(val id: String) : Screen { override val title = "Capsule" }
 }
 
@@ -187,7 +190,8 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier,
                         )
                         Screen.Waiting -> WaitingScreen(capsules.orEmpty(), onOpen = { go(Screen.Capsule(it)) }, modifier)
-                        Screen.Archive -> ArchiveScreen(capsules.orEmpty(), onOpen = { go(Screen.Capsule(it)) }, modifier)
+                        Screen.Archive -> ArchiveScreen(capsules.orEmpty(), onOpen = { go(Screen.Capsule(it)) }, onPoints = { go(Screen.Points) }, modifier)
+                        Screen.Points -> PointsScreen(capsules.orEmpty().score(), modifier)
                         Screen.Search -> {
                             val search by tokenModel.search.collectAsStateWithLifecycle()
                             SearchScreen(search, tokenModel::setQuery, onSelect = { tokenModel.select(it); go(Screen.Token) }, modifier)
@@ -236,6 +240,8 @@ class MainActivity : ComponentActivity() {
                                 mayUseAi = mayUseAi,
                                 onMayUseAi = capsuleModel::setMayUseAi,
                                 widget = (application as ThesisCapsuleApp).widget,
+                                score = capsules.orEmpty().score(),
+                                onPoints = { go(Screen.Points) },
                                 modifier = modifier,
                             )
                         }
