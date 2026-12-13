@@ -1,22 +1,72 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thesis Capsule</title>
-<link rel="icon" href="icon.png">
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><meta name=description content="Seal your reason for buying a token on Solana, and let CoinGecko's numbers tell you later if you were right."><link rel=icon href="/icon.png"><title>Thesis Capsule</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.5; color: #1b1b21; }
-  img { width: 96px; height: 96px; border-radius: 22px; }
-  a { color: #3f51b5; }
-  small { color: #5f5f6b; }
-</style>
-</head>
-<body>
-<img src="icon.png" alt="">
-<h1>Thesis Capsule</h1>
-<p>Say why you're buying a token, seal it on Solana, and let CoinGecko's numbers tell you later if you were right. An Android app for Seeker and other Solana phones.</p>
-<p><a href="https://github.com/babisembelit/thesis-capsule/releases/latest">Download the APK</a> · <a href="https://github.com/babisembelit/thesis-capsule">Source on GitHub</a></p>
-<p><small>Devnet only. The app does not buy or sell, and gives no advice. Data by CoinGecko.</small></p>
-</body>
-</html>
+:root{--p:#A81E32;--op:#FFFFFF;--pc:#FFDADB;--opc:#40000C;--s:#775657;--sc:#FFDADB;--osc:#2C1516;--bg:#FFF8F7;--low:#FFF0F0;--cont:#FCEAEA;--high:#F6E4E4;--on:#22191A;--onv:#534344;--ol:#857373;--olv:#D8C2C2;--frame:#1C1D22}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Roboto,"Google Sans Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}.w{max-width:1120px;margin:0 auto;padding:0 32px}
+.bar{height:64px;display:flex;align-items:center;gap:12px}.bar img{width:32px;height:32px;border-radius:8px}.bar .n{font-size:20px;font-weight:500;flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 24px;border-radius:24px;font-size:15px;font-weight:500;letter-spacing:.1px;white-space:nowrap}
+.fill{background:var(--p);color:var(--op)}.out{border:1px solid var(--ol);color:var(--p)}.txt{color:var(--p);padding:0 12px}.sm{height:40px;padding:0 20px;font-size:14px}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center;padding:56px 0 72px}
+.hero .ic{width:72px;height:72px;border-radius:18px;margin-bottom:28px}
+h1{font-size:57px;line-height:64px;font-weight:400;letter-spacing:-.25px;margin:0 0 20px}
+.lead{font-size:20px;line-height:30px;color:var(--onv);margin:0 0 32px;max-width:520px}
+.acts{display:flex;gap:12px;flex-wrap:wrap}.meta{margin-top:20px;font-size:14px;color:var(--onv)}
+.ph{margin:0;text-align:center}.fr{border-radius:34px;border:7px solid var(--frame);overflow:hidden;background:#fff;line-height:0}.fr img{width:100%;display:block}
+.ph figcaption{font-size:13px;color:var(--onv);margin-top:10px}
+.hero .ph{width:290px;justify-self:center}
+section{padding:72px 0}.band{background:var(--low)}
+h2{font-size:36px;line-height:44px;font-weight:400;margin:0 0 12px}.sub{color:var(--onv);font-size:16px;margin:0 0 40px;max-width:600px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.step{background:var(--cont);border-radius:28px;padding:28px 28px 0;overflow:hidden;display:flex;flex-direction:column}
+.num{width:40px;height:40px;border-radius:20px;background:var(--pc);color:var(--opc);display:grid;place-items:center;font-weight:500;margin-bottom:20px}
+h3{font-size:20px;line-height:28px;font-weight:500;margin:0 0 8px}.step p,.feat p{color:var(--onv);margin:0 0 24px;font-size:15px}
+.step .ph{width:200px;margin:auto auto 28px}.step .fr{border-radius:28px}
+.fx{display:grid;grid-template-columns:300px 1fr;gap:56px;align-items:start}
+.hw{margin:0;width:340px;justify-self:center}.hw figcaption{font-size:13px;color:var(--onv);margin-top:12px;text-align:center}.wd{border-radius:34px;overflow:hidden;line-height:0}.wd img{width:100%}.wdc{font-size:13px;color:var(--onv);margin-top:10px;text-align:center}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:0 40px}.feat{padding:20px 0 0;border-top:1px solid var(--olv)}
+.trust{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:24px 40px}.trust li{display:flex;gap:16px}
+.ck{flex:none;width:32px;height:32px;border-radius:16px;background:var(--sc);color:var(--osc);display:grid;place-items:center;font-weight:700}.trust span:not(.ck){color:var(--onv);font-size:15px}
+.built{display:flex;gap:12px;flex-wrap:wrap}.chip{border:1px solid var(--olv);border-radius:8px;height:40px;padding:0 16px;display:inline-flex;align-items:center;font-size:14px;font-weight:500}
+.cg{margin-top:16px;font-size:14px;color:var(--onv)}
+.cta{margin-bottom:8px;background:var(--pc);color:var(--opc);border-radius:28px;padding:40px;display:flex;align-items:center;gap:24px}.cta img{width:56px;height:56px;border-radius:14px}.cta h2{font-size:28px;line-height:36px;margin:0;flex:1}.cta p{margin:4px 0 0;font-size:15px;opacity:.85}
+footer{padding:40px 0 48px;color:var(--onv);font-size:14px}.fl{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px}.fl a{color:var(--on);font-weight:500}.ph-l{color:var(--onv)!important;font-weight:400!important;border-bottom:1px dashed var(--ol)}
+@media(max-width:700px){.w{padding:0 20px}.bar .txt{display:none}.hero{grid-template-columns:1fr;padding:32px 0 48px;gap:40px}h1{font-size:40px;line-height:48px}.lead{font-size:18px;line-height:27px}
+.hero .ph{width:240px}section{padding:48px 0}h2{font-size:28px;line-height:36px}.steps,.feats,.trust{grid-template-columns:1fr}.fx{grid-template-columns:1fr;gap:32px}.hw{width:280px}
+.acts .btn{flex:1}.cta{flex-direction:column;align-items:flex-start;padding:28px}.cta .btn{width:100%}}
+@media(prefers-color-scheme:dark){:root{--p:#FFB2B6;--op:#67001A;--pc:#861628;--opc:#FFDADB;--s:#E6BDBD;--sc:#5D3F40;--osc:#FFDADB;--bg:#1A1112;--low:#22191A;--cont:#271D1E;--high:#322828;--on:#F0DEDE;--onv:#D8C2C2;--ol:#A08C8C;--olv:#534344;--frame:#3A3132}}</style>
+<header class=w><div class=bar><img src="/icon.png" alt=""><span class=n>Thesis Capsule</span><a class="btn txt sm" href="https://github.com/babisembelit/thesis-capsule">GitHub</a><a class="btn fill sm" href="https://github.com/babisembelit/thesis-capsule/releases/latest">Download APK</a></div></header>
+<main>
+<div class=w><div class=hero><div><img class=ic src="/icon.png" alt="Thesis Capsule icon: a red wax seal on an envelope">
+<h1>Seal your reason.<br>See if you were right.</h1>
+<p class=lead>Say why you're buying a token, seal it with your wallet, and let CoinGecko's data tell you later whether you were right.</p>
+<div class=acts><a class="btn fill" href="https://github.com/babisembelit/thesis-capsule/releases/latest">Download APK</a><a class="btn out" href="https://github.com/babisembelit/thesis-capsule">View on GitHub</a></div>
+<p class=meta>For Android 8 or newer · Built for the Solana Seeker · Runs on Solana devnet</p></div>
+<figure class=hw><div class=wd><img src="/img/widget.png" alt="The home-screen widget: the claim, the price so far, and a bar with the days left"></div><figcaption>The home-screen widget, on an emulator</figcaption></figure></div></div>
+
+<section class=band><div class=w><h2>How it works</h2><p class=sub>Three steps. The hard part is waiting.</p><div class=steps>
+<div class=step><div class=num>1</div><h3>Say why</h3><p>Pick a token and record up to 30 seconds, or type. Add claims that can be checked, such as “Price rises at least 10%”.</p><figure class=ph><div class=fr><img src="/img/1-make.png" alt="Making a capsule: a voice recording and the opening date"></div><figcaption>Making a capsule</figcaption></figure></div>
+<div class=step><div class=num>2</div><h3>Seal it</h3><p>Your wallet signs. Only a fingerprint goes on Solana devnet, and our server pays the fee, so you need no SOL.</p><figure class=ph><div class=fr><img src="/img/2-sealed.png" alt="A sealed capsule with 29 days left"></div><figcaption>A sealed capsule</figcaption></figure></div>
+<div class=step><div class=num>3</div><h3>Open it later</h3><p>Hear yourself again next to CoinGecko's numbers from then and now. Fixed rules mark each claim right or wrong. AI never decides.</p><figure class=ph><div class=fr><img src="/img/3-opened.png" alt="The app's sample capsule, opened: one claim right, one wrong"></div><figcaption>The app's sample capsule</figcaption></figure></div>
+</div></div></section>
+
+<section><div class=w><div><h2>Everything stays simple</h2><p class=sub>No feeds, no charts to watch. Just your reasons, and the day they open.</p><div class=feats>
+<div class=feat><h3>Voice notes</h3><p>Your own voice is the best record of what you thought.</p></div><div class=feat><h3>Home-screen widget</h3><p>The capsule that opens next, and the days left.</p></div>
+<div class=feat><h3>Reminders</h3><p>Your phone tells you when a capsule is ready.</p></div><div class=feat><h3>Archive</h3><p>How often your claims came true, month by month.</p></div>
+<div class=feat><h3>Points and titles</h3><p>A personal record of how good your reasons were. They have no money value.</p></div><div class=feat><h3>A sample to try</h3><p>Open a sample capsule now, without waiting. It's labelled as a sample.</p></div>
+</div></div></div></section>
+
+<section class=band><div class=w><h2>Your notes stay yours</h2><p class=sub>No account. Nothing to buy or sell.</p><ul class=trust>
+<li><span class=ck>✓</span><div><b>On your phone</b><br><span>Capsules, notes and recordings are saved only on your phone.</span></div></li>
+<li><span class=ck>✓</span><div><b>AI only if you ask</b><br><span>With your OK, a recording goes through our server to find claims. No copy is kept.</span></div></li>
+<li><span class=ck>✓</span><div><b>Devnet only</b><br><span>The seal is a fingerprint on Solana devnet. Your note is never in it.</span></div></li>
+<li><span class=ck>✓</span><div><b>Not financial advice</b><br><span>The app doesn't buy, sell or suggest anything.</span></div></li>
+</ul></div></section>
+
+<section><div class=w><h2>Built with</h2><p class=sub>Native Android, Material 3 and open source.</p><div class=built>
+<span class=chip>Seeker Connect</span><span class=chip>Mobile Wallet Adapter</span><span class=chip>CoinGecko API</span><span class=chip>Solana devnet</span></div>
+<p class=cg>Data by CoinGecko.</p></div></section>
+
+<div class=w><div class=cta><img src="/icon.png" alt=""><div style="flex:1"><h2>Try Thesis Capsule</h2><p>Free. You need a Solana wallet app, such as Seeker Wallet.</p></div><a class="btn fill" href="https://github.com/babisembelit/thesis-capsule/releases/latest">Download APK</a></div></div>
+</main>
+<footer class=w><div class=fl><a href="https://github.com/babisembelit/thesis-capsule">GitHub</a><a href="https://github.com/babisembelit/thesis-capsule/releases/latest">Download APK</a><a href="/privacy/">Privacy policy</a><a href="/terms/">Terms of use</a></div>
+Not financial advice. Thesis Capsule runs on Solana devnet and does not buy or sell anything. Data by CoinGecko.</footer>
