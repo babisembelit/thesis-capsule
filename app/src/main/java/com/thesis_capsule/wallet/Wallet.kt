@@ -70,7 +70,7 @@ class Wallet(application: Application) {
     // What the wallet shows about this app. The icon's path is relative to the address.
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("Thesis Capsule", "https://github.com/babisembelit/thesis-capsule/", "raw/main/docs/icon.png"),
+            identity = DappIdentity("Thesis Capsule", "https://thesiscapsule.devstart.space/", "icon.png"),
             chain = "solana:devnet",
         ),
         chosenLink,

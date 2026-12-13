@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.thesis_capsule",
+      "sha256_cert_fingerprints": ["AD:0E:23:02:34:9B:B0:B3:24:0E:09:F1:C7:F3:E8:D2:03:35:98:8F:95:5C:2D:B5:C2:DB:DB:EA:CD:32:2B:6B"]
+    }
+  }
+]
